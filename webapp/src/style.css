@@ -1,42 +1,979 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* ============================================================================
+   KGrdzz · 设计基座
+   ────────────────────────────────────────────────────────────────────────────
+   三层结构：
+     1) token 层  —— 颜色 / 字号 / 间距 / 圆角 / 时长 / 缓动，唯一真源
+     2) 基座层    —— reset、滚动条、焦点环、字体
+     3) 组件层    —— 面板、按钮、输入、开关、复选框、分段导航、键帽、日志
+   页面私有的布局类写在各自 .vue 的 <style> 里，不放这里。
+   视觉基准：Linear（深灰底 / 1px 细边 / 零静态阴影 / 单一强调色 / 紧凑行高）
+   ========================================================================== */
 
-html, body, #app { height: 100%; }
-body {
+:root {
+  /* ── 底色与表面：四级靠明度分层，不用阴影堆层级 ── */
+  --bg: #0b0e11;
+  --bg-deep: #070a0c;
+  --s1: #14181c; /* 一级表面：面板 */
+  --s2: #1a1f24; /* 二级表面：控件、表格行 */
+  --s3: #22282e; /* 三级：悬停、激活 */
+  --s4: #2a3138; /* 四级：控件描边、禁用底 */
+  --input: #0a0d0f; /* 凹槽：输入框、列表底 */
+
+  /* ── 线：三级 ── */
+  --edge: #262d33;
+  --edge-soft: #1b2025;
+  --edge-strong: #333c44;
+
+  /* ── 文字：三级 ── */
+  --t1: #e9eef2;
+  --t2: #c2ccd5;
+  --t3: #9ba7b2;
+
+  /* ── 强调：唯一色相（低饱和科技蓝），全部由它派生 ── */
+  --acc: #4e8fd0;
+  --acc-hi: #6fa9e3;
+  --acc-lo: #3b78b4;
+  --acc-ink: #06111a;
+  --acc-dim: rgba(78, 143, 208, 0.13);
+  --acc-line: rgba(78, 143, 208, 0.42);
+  --acc-glow: rgba(78, 143, 208, 0.26);
+
+  /* ── 语义色：低饱和，与主色同明度带 ── */
+  --ok: #4fae84;
+  --ok-dim: rgba(79, 174, 132, 0.14);
+  --warn: #d2a053;
+  --warn-dim: rgba(210, 160, 83, 0.14);
+  --danger: #ce6a72;
+  --danger-dim: rgba(206, 106, 114, 0.14);
+
+  /* ── 字体 ── */
+  --ff-sans: 'HarmonyOS Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --ff-mono: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+
+  /* ── 字号：4 级，相邻比例 1.273 / 1.25 / 1.257，均 ≥1.25 ── */
+  --fs-xs: 12px; /* 标注、单位、辅助 */
+  --fs-md: 14px; /* 正文、控件 */
+  --fs-lg: 17.5px; /* 区块标题 */
+  --fs-xl: 22px; /* 每屏视觉焦点 */
+
+  /* ── 间距：4 的倍数 ── */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* ── 圆角：光学同心，内层 = 外层 − 内距 × 0.11 ── */
+  --r-xs: 3px;
+  --r-sm: 5px;
+  --r: 7px;
+  --r-lg: 11px;
+  --r-pill: 999px;
+
+  /* ── 动效时长：区间取自需求原文 ── */
+  --d-btn: 140ms; /* 按钮 100–160 */
+  --d-input: 150ms; /* 输入框 120–180 */
+  --d-sw: 190ms; /* 开关 160–220 */
+  --d-nav: 210ms; /* 导航 180–240 */
+  --d-page: 190ms; /* 页切 160–220 */
+  --d-modal: 210ms; /* 弹窗 180–240 */
+
+  /* ── 缓动 ── */
+  --e-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --e-inout: cubic-bezier(0.4, 0, 0.2, 1);
+  --e-spring: cubic-bezier(0.34, 1.16, 0.64, 1);
+
+  /* ── 阴影：只给真正浮在内容之上的层，静态面板一律无影 ── */
+  --sh-float: 0 12px 32px rgba(0, 0, 0, 0.55);
+
+  --titlebar-h: 36px;
+}
+
+/* ── 基座 ──────────────────────────────────────────────────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
   margin: 0;
+  padding: 0;
   overflow: hidden;
-  user-select: none;
+}
+
+/* 窗口边框：WebView2 铺满整个客户区，用 fixed 环形描边当作窗框。
+   外侧一圈半透明白线负责「从别的黑色窗口里分出来」，
+   内侧一圈暗线负责「把边框和内容压开」，两层都是 pointer-events:none，不挡操作。 */
+#app::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  /* 只留 1px 细线：内侧一圈暗线压边、外侧一圈半透明亮线负责从黑色窗口里分出来。
+     不加灰带 —— 3px 的浅灰环会把整圈提亮，看着像换了配色。 */
+  border: 1px solid rgba(158, 176, 192, 0.46);
+  border-radius: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--t1);
+  font-family: var(--ff-sans);
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  font-weight: 400;
+  letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
-  background:
-    radial-gradient(120% 60% at 50% 0%, rgba(255,255,255,.35), transparent 60%),
-    radial-gradient(90% 50% at 15% 100%, rgba(70,214,206,.18), transparent 60%),
-    linear-gradient(180deg, #74CBF4 0%, #3E9BE2 45%, #2A78C8 100%);
-}
-body::before{
-  content:"";
-  position:fixed; inset:0; pointer-events:none;
-  background-image:
-    radial-gradient(closest-side, rgba(255,255,255,.35), transparent) ,
-    radial-gradient(closest-side, rgba(255,255,255,.22), transparent);
-  background-size: 420px 220px, 320px 180px;
-  background-position: 12% 18%, 82% 30%;
-  background-repeat: no-repeat;
-  opacity:.55;
+  text-rendering: optimizeLegibility;
+  user-select: none;
+  cursor: default;
+  overflow: hidden;
 }
 
-::-webkit-scrollbar { width: 7px; height: 7px; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); border-radius: 7px; }
-::-webkit-scrollbar-track { background: transparent; }
+input,
+button,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
 
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  -webkit-user-drag: none;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acc-line);
+  outline-offset: 1px;
+}
+
+*::selection {
+  background: var(--acc-dim);
+  color: var(--t1);
+}
+
+/* 滚动条：细、隐底、悬停才提亮，始终不占额外空间（overlay 行为） */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #2b333a;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: var(--r-pill);
+  transition: background var(--d-btn) var(--e-out);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3b454e;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.mono {
+  font-family: var(--ff-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* ── 面板 ──────────────────────────────────────────────────────────────── */
+
+.pane {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--r);
+  background: var(--s1);
+}
+
+.pane-hd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 26px;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  border-bottom: 1px solid var(--edge-soft);
+  color: var(--t3);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.pane-hd .hd-title {
+  color: var(--t2);
+  font-weight: 600;
+}
+
+.pane-hd .hd-meta {
+  color: var(--t3);
+  font-family: var(--ff-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+}
+
+.pane-hd .hd-fill {
+  flex: 1;
+  min-width: var(--sp-2);
+}
+
+.pane-bd {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.rule {
+  height: 1px;
+  flex: none;
+  background: var(--edge-soft);
+}
+
+/* ── 按钮 ──────────────────────────────────────────────────────────────── */
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  height: 24px;
+  padding: 0 var(--sp-2);
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-sm);
+  background: var(--s2);
+  color: var(--t2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--d-btn) var(--e-out), border-color var(--d-btn) var(--e-out),
+    color var(--d-btn) var(--e-out), transform var(--d-btn) var(--e-out),
+    box-shadow var(--d-btn) var(--e-out);
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--s3);
+  border-color: var(--edge-strong);
+  color: var(--t1);
+}
+
+/* 按下压感：只压 1px，不做弹跳 */
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+  background: var(--s4);
+  transition-duration: 60ms;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  border-color: var(--edge-soft);
+  background: #12161a;
+  color: #4d565e;
+}
+
+.btn.on {
+  border-color: var(--acc-line);
+  background: var(--acc-dim);
+  color: var(--acc-hi);
+}
+
+/* 主按钮：实心强调色 + 一次性光泽扫过（只在 hover 进场的 620ms 里跑一次） */
+.btn-primary {
+  border-color: transparent;
+  background: var(--acc);
+  color: var(--acc-ink);
+  font-weight: 600;
+}
+
+.btn-primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--acc-hi);
+  color: var(--acc-ink);
+}
+
+.btn-primary:active:not(:disabled) {
+  background: var(--acc-lo);
+}
+
+.btn-primary::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 28%, rgba(255, 255, 255, 0.34) 50%, transparent 72%);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-110%);
+}
+
+.btn-primary:hover:not(:disabled)::after {
+  animation: sheen 620ms var(--e-out) 1;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--edge-soft);
+  background: var(--s2);
+}
+
+/* 方块图标按钮 */
+.btn-ico {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+/* ── 输入 ──────────────────────────────────────────────────────────────── */
+
+.field {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-sm);
+  background: var(--input);
+  transition: border-color var(--d-input) var(--e-out), box-shadow var(--d-input) var(--e-out),
+    background-color var(--d-input) var(--e-out);
+}
+
+.field:hover {
+  border-color: var(--edge-strong);
+}
+
+.field:focus-within {
+  border-color: var(--acc-line);
+  background: #0c1013;
+  box-shadow: 0 0 0 3px var(--acc-dim);
+}
+
+.field > .ico {
+  color: var(--t3);
+  transition: color var(--d-input) var(--e-out);
+}
+
+.field:focus-within > .ico {
+  color: var(--acc-hi);
+}
+
+.inp {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--t1);
+  font-size: var(--fs-xs);
+  outline: none;
+}
+
+.inp::placeholder {
+  color: var(--t3);
+}
+
+.inp.mono {
+  font-family: var(--ff-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 数字输入：去掉步进箭头，靠按钮改值 */
+.inp[type='number']::-webkit-outer-spin-button,
+.inp[type='number']::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.inp[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* 数值格：右对齐、等宽、居中显示 */
+.num {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--t1);
+  font-family: var(--ff-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  /* 数值格里数字居中：右对齐在窄格里会贴着边框，看着像没填 */
+  text-align: center;
+  outline: none;
+}
+
+/* 数值格里同样去掉步进箭头：它常年占掉 14px，7 位数字会被截断 */
+.num::-webkit-outer-spin-button,
+.num::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.num[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* ── 开关 ──────────────────────────────────────────────────────────────── */
+
+.switch {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  flex: none;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  background: var(--input);
+  transition: background-color var(--d-sw) var(--e-out), border-color var(--d-sw) var(--e-out),
+    box-shadow var(--d-sw) var(--e-out);
+}
+
+.switch::after {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--t3);
+  content: '';
+  transform: translateY(-50%);
+  transition: transform var(--d-sw) var(--e-spring), background-color var(--d-sw) var(--e-out),
+    box-shadow var(--d-sw) var(--e-out);
+}
+
+.switch:hover {
+  border-color: var(--edge-strong);
+}
+
+.switch.on {
+  border-color: var(--acc-line);
+  background: var(--acc-dim);
+}
+
+.switch.on::after {
+  background: var(--acc-hi);
+  box-shadow: 0 0 8px var(--acc-glow);
+  transform: translate(12px, -50%);
+}
+
+/* ── 复选框：勾是画出来的（stroke-dashoffset），不是换字符 ─────────────── */
+
+.check {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  place-items: center;
+  border: 1.5px solid var(--s4);
+  border-radius: var(--r-xs);
+  background: var(--input);
+  transition: background-color var(--d-sw) var(--e-out), border-color var(--d-sw) var(--e-out);
+}
+
+.check > svg {
+  width: 9px;
+  height: 9px;
+  color: var(--acc-ink);
+  opacity: 0;
+  transform: scale(0.55);
+  transition: opacity var(--d-sw) var(--e-out), transform var(--d-sw) var(--e-spring);
+}
+
+.check > svg path {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  transition: stroke-dashoffset var(--d-sw) var(--e-out) 40ms;
+}
+
+.on > .check,
+.check.on {
+  border-color: var(--acc);
+  background: var(--acc);
+}
+
+.on > .check > svg,
+.check.on > svg {
+  opacity: 1;
+  transform: none;
+}
+
+.on > .check > svg path,
+.check.on > svg path {
+  stroke-dashoffset: 0;
+}
+
+/* ── 分段导航 ──────────────────────────────────────────────────────────── */
+
+.seg {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--r);
+  background: var(--bg-deep);
+}
+
+.seg-ind {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  z-index: 0;
+  width: 0;
+  border-radius: var(--r-sm);
+  background: var(--s3);
+  transition: transform var(--d-nav) var(--e-spring), width var(--d-nav) var(--e-out),
+    opacity var(--d-btn) var(--e-out);
+  pointer-events: none;
+}
+
+.seg-ind::after {
+  position: absolute;
+  right: 6px;
+  bottom: 0;
+  left: 6px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--acc);
+  content: '';
+  opacity: 0.9;
+}
+
+.seg-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  color: var(--t3);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color var(--d-btn) var(--e-out);
+}
+
+.seg-btn > .ico {
+  opacity: 0.75;
+  transition: opacity var(--d-btn) var(--e-out);
+}
+
+.seg-btn:hover {
+  color: var(--t2);
+}
+
+.seg-btn:hover > .ico {
+  opacity: 1;
+}
+
+.seg-btn.on {
+  color: var(--t1);
+}
+
+.seg-btn.on > .ico {
+  opacity: 1;
+  color: var(--acc-hi);
+}
+
+/* ── 键帽 / 标签 / 状态点 ──────────────────────────────────────────────── */
+
+.kbd {
+  display: inline-flex;
+  min-width: 15px;
+  height: 15px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 1px solid var(--edge);
+  border-bottom-width: 2px;
+  border-radius: var(--r-xs);
+  background: var(--s2);
+  color: var(--t3);
+  font-family: var(--ff-mono);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--r-xs);
+  background: var(--s2);
+  color: var(--t3);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tag.ok {
+  border-color: rgba(79, 174, 132, 0.32);
+  background: var(--ok-dim);
+  color: var(--ok);
+}
+
+.tag.warn {
+  border-color: rgba(210, 160, 83, 0.32);
+  background: var(--warn-dim);
+  color: var(--warn);
+}
+
+.tag.acc {
+  border-color: var(--acc-line);
+  background: var(--acc-dim);
+  color: var(--acc-hi);
+}
+
+.dot {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: #4a545c;
+  transition: background-color var(--d-sw) var(--e-out), box-shadow var(--d-sw) var(--e-out);
+}
+
+.dot.on {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(79, 174, 132, 0.14);
+}
+
+.dot.wait {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px var(--warn-dim);
+}
+
+.dot.off {
+  background: #4a545c;
+}
+
+/* 运行中：唯一的循环动画，用在「真的在跑」的地方（加载/装填窗口） */
+.dot.busy {
+  background: var(--acc-hi);
+  animation: dotPulse 1.4s var(--e-inout) infinite;
+}
+
+/* ── 状态回显（一键操作后的结果行） ───────────────────────────────────── */
+
+.armed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--acc-line);
+  border-radius: var(--r-xs);
+  background: var(--acc-dim);
+  color: var(--acc-hi);
+  font-family: var(--ff-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 日志 ──────────────────────────────────────────────────────────────── */
+
+.log {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--input);
+  font-family: var(--ff-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  color: #8b959e;
+  user-select: text;
+  cursor: text;
+}
+
+.log > div {
+  padding: 1px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.028);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.log > div:last-child {
+  border-bottom: none;
+}
+
+.log .lg-warn {
+  color: var(--warn);
+}
+
+.log .lg-ok {
+  color: var(--ok);
+}
+
+.log-empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: var(--sp-2);
+  color: var(--t3);
+  font-family: var(--ff-sans);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+/* ── Toast ─────────────────────────────────────────────────────────────── */
+
+.toast {
+  position: fixed;
+  bottom: var(--sp-3);
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  max-width: calc(100% - var(--sp-8));
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--r);
+  background: rgba(26, 31, 36, 0.94);
+  box-shadow: var(--sh-float);
+  color: var(--t1);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  transform: translateX(-50%);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toast::before {
+  width: 2px;
+  height: 12px;
+  flex: none;
+  border-radius: 1px;
+  background: var(--acc);
+  content: '';
+}
+
+.toast.ok::before {
+  background: var(--ok);
+}
+
+.toast.err::before {
+  background: var(--danger);
+}
+
+.toast-enter-active {
+  transition: opacity var(--d-modal) var(--e-out), transform var(--d-modal) var(--e-out);
+}
+
+.toast-leave-active {
+  transition: opacity 130ms var(--e-inout), transform 130ms var(--e-inout);
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 6px);
+}
+
+/* ── 关键帧 ────────────────────────────────────────────────────────────── */
+
+/* 主按钮 hover 光泽：扫一次就停，不循环 */
+@keyframes sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-110%);
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(110%);
+  }
+}
+
+/* 列表错峰入场：只动 opacity 与 2px 位移，不动缩放 */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 写入成功：边框闪一次强调色 */
+@keyframes flashOk {
+  0% {
+    border-color: var(--acc);
+    box-shadow: 0 0 0 3px var(--acc-dim);
+  }
+  100% {
+    border-color: var(--edge);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* 写入失败：边框闪红，不抖容器 */
+@keyframes flashErr {
+  0% {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px var(--danger-dim);
+  }
+  100% {
+    border-color: var(--edge);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* 放置成功：卡位定版一次 */
 @keyframes stamp {
-  0% { transform: scale(.97); }
-  55% { transform: scale(1.015); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1.045);
+  }
+  60% {
+    transform: scale(0.995);
+  }
+  100% {
+    transform: none;
+  }
 }
-.stamp { animation: stamp .22s ease; }
 
-@keyframes toastIn {
-  from { opacity: 0; transform: translate(-50%, 8px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+/* 放置失败：横向 2px 抖动 3 次，150ms 结束 */
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-2px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+  80% {
+    transform: translateX(-1px);
+  }
+}
+
+/* 唯一的循环动画：真的在等待/运行时 */
+@keyframes dotPulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--acc-glow);
+  }
+  50% {
+    opacity: 0.55;
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+/* ── 减少动态效果：全量降级，保留状态变化，去掉位移与循环 ───────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .btn:hover:not(:disabled)::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  .dot.busy {
+    animation: none !important;
+    opacity: 1 !important;
+    box-shadow: 0 0 0 3px var(--acc-dim) !important;
+  }
+
+  .spin {
+    animation: none !important;
+  }
+}
+
+/* 行内说明徽标：解释性文字收进 title，正文只留一个小问号 */
+.qmark {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--edge-strong);
+  border-radius: 50%;
+  color: var(--t3);
+  font-size: 9px;
+  font-style: normal;
+  line-height: 1;
+  cursor: help;
+  transition: color var(--d-btn) var(--e-out), border-color var(--d-btn) var(--e-out),
+    background var(--d-btn) var(--e-out);
+}
+
+.qmark:hover {
+  border-color: var(--acc-line);
+  background: var(--acc-dim);
+  color: var(--acc-hi);
 }

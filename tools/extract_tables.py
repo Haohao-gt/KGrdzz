@@ -1,7 +1,7 @@
 import sys, zlib, os, json
 
 src = r"C:/Program Files/4399野蛮人大作战/packages/final/pc/asset.vfs"
-outdir = r"G:/My/野蛮人大作战/work/tables"
+outdir = r"G:/My/野蛮人大作战/work/01_game_extract/tables"
 os.makedirs(outdir, exist_ok=True)
 d = open(src, 'rb').read()
 n = len(d)

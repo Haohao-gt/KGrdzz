@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Yameno</title>
+<style>
+  :root{
+    --bg:#0f1115;
+    --surface:#1a1d23;
+    --surface-2:#15181d;
+    --border:#2a2f3a;
+    --border-soft:#22262e;
+    --text:#e6e8ec;
+    --muted:#8b919e;
+    --dim:#5d6472;
+    --accent:#e8722c;
+    --accent-2:#ff8b45;
+    --ok:#3fb950;
+    --warn:#d29922;
+    --bad:#f05252;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font:13px/1.45 "Segoe UI","Microsoft YaHei UI",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    user-select:none;
+    display:flex;
+    flex-direction:column;
+    border:1px solid var(--border);
+    border-radius:12px;
+    overflow:hidden;
+  }
+
+  /* ---------- 标题栏 ---------- */
+  .titlebar{
+    height:44px;flex:0 0 44px;
+    display:flex;align-items:center;
+    padding:0 8px 0 16px;
+    border-bottom:1px solid var(--border-soft);
+    background:linear-gradient(180deg,#14171c 0%,#0f1115 100%);
+    cursor:default;
+  }
+  .mark{
+    width:7px;height:7px;border-radius:2px;
+    background:var(--accent);
+    box-shadow:0 0 10px rgba(232,114,44,.65);
+    margin-right:9px;flex:0 0 auto;
+  }
+  .brand{
+    font-size:12px;font-weight:700;letter-spacing:.16em;
+    color:var(--text);
+  }
+  .tag{
+    margin-left:9px;font-size:10px;color:var(--dim);
+    letter-spacing:.04em;
+    border-left:1px solid var(--border);
+    padding-left:9px;
+  }
+  .spacer{flex:1}
+  .wbtn{
+    width:30px;height:26px;border:0;background:transparent;
+    color:var(--muted);border-radius:6px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;line-height:1;
+    transition:background .12s,color .12s;
+  }
+  .wbtn:hover{background:#242833;color:var(--text)}
+  .wbtn.danger:hover{background:#3a1d1d;color:#ff8a8a}
+
+  /* ---------- 主体 ---------- */
+  .body{
+    flex:1;display:flex;flex-direction:column;
+    padding:16px 16px 14px;gap:12px;
+    min-height:0;
+  }
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:11px 13px;
+  }
+
+  .card-head{
+    display:flex;align-items:center;gap:7px;
+    font-size:10px;letter-spacing:.13em;text-transform:uppercase;
+    color:var(--dim);margin-bottom:9px;
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px rgba(63,185,80,.7)}
+  .dot.off{background:var(--bad)}
+  .dot.idle{background:var(--warn)}
+
+  .rows{display:flex;flex-direction:column;gap:5px}
+  .row{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px}
+  .row .k{color:var(--muted)}
+  .row .v{color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
+  .row .v.mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:11.5px;font-weight:500;color:var(--muted)}
+  .v.good{color:var(--ok)}
+  .v.warn{color:var(--warn)}
+
+  /* ---------- 主按钮 ---------- */
+  .primary{
+    flex:0 0 auto;
+    height:66px;width:100%;
+    border:1px solid #f08a4b;
+    border-radius:11px;
+    background:linear-gradient(180deg,#f07f38 0%,#e8722c 55%,#d2631f 100%);
+    color:#fff;
+    font-size:17px;font-weight:700;letter-spacing:.22em;
+    cursor:pointer;
+    text-shadow:0 1px 2px rgba(90,40,10,.45);
+    box-shadow:0 1px 0 rgba(255,255,255,.18) inset,
+               0 6px 18px -6px rgba(232,114,44,.55);
+    transition:transform .08s,box-shadow .15s,filter .15s;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  }
+  .primary small{
+    font-size:10px;font-weight:500;letter-spacing:.08em;
+    opacity:.78;text-shadow:none;
+  }
+  .primary:hover{filter:brightness(1.06);box-shadow:0 1px 0 rgba(255,255,255,.22) inset,
+               0 8px 24px -6px rgba(232,114,44,.7)}
+  .primary:active{transform:translateY(1px);filter:brightness(.96)}
+  .primary:disabled{
+    background:var(--surface);border-color:var(--border);
+    color:var(--dim);cursor:not-allowed;box-shadow:none;filter:none;transform:none;
+  }
+  .primary:disabled small{opacity:.5}
+
+  /* ---------- 次操作 ---------- */
+  .secondary{
+    display:flex;gap:8px;align-items:stretch;flex:0 0 auto;
+  }
+  .score-box{
+    flex:1;display:flex;align-items:center;
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:9px;
+    padding:0 10px;
+    height:42px;
+    transition:border-color .15s;
+  }
+  .score-box:focus-within{border-color:#3b4250}
+  .score-box span{font-size:10px;color:var(--dim);letter-spacing:.1em;margin-right:8px;flex:0 0 auto}
+  .score-box input{
+    flex:1;min-width:0;background:transparent;border:0;outline:0;
+    color:var(--text);font:600 13px Consolas,"Cascadia Mono",monospace;
+    font-variant-numeric:tabular-nums;
+  }
+  .ghost{
+    flex:0 0 auto;height:42px;padding:0 15px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:9px;
+    color:var(--text);font-size:12.5px;font-weight:600;
+    cursor:pointer;
+    transition:background .12s,border-color .12s,color .12s;
+  }
+  .ghost:hover{background:#22262e;border-color:#3b4250}
+  .ghost:active{transform:translateY(1px)}
+  .ghost:disabled{color:var(--dim);cursor:not-allowed;background:var(--surface-2)}
+
+  /* ---------- 日志 ---------- */
+  .log{
+    flex:1;min-height:0;
+    display:flex;align-items:flex-start;gap:7px;
+    padding:9px 12px;
+    background:var(--surface-2);
+    border:1px solid var(--border-soft);
+    border-radius:9px;
+    font-size:11.5px;line-height:1.5;
+    color:var(--muted);
+    overflow:hidden;
+  }
+  .log .bullet{flex:0 0 auto;margin-top:5px;width:5px;height:5px;border-radius:50%;background:var(--dim)}
+  .log.ok .bullet{background:var(--ok)}
+  .log.bad .bullet{background:var(--bad)}
+  .log.ok{color:#a7d8b0}
+  .log.bad{color:#f0a3a3}
+  .log span{overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+
+  <div class="titlebar" id="titlebar">
+    <div class="mark"></div>
+    <div class="brand">YAMENO</div>
+    <div class="tag">野蛮人大作战 · 秒结算</div>
+    <div class="spacer"></div>
+    <button class="wbtn" id="btnMin" title="最小化">&#8211;</button>
+    <button class="wbtn danger" id="btnClose" title="关闭">&#10005;</button>
+  </div>
+
+  <div class="body">
+
+    <div class="card">
+      <div class="card-head"><div class="dot" id="linkDot"></div><span id="linkText">未连接</span></div>
+      <div class="rows">
+        <div class="row"><span class="k">对局状态</span><span class="v" id="vState">—</span></div>
+        <div class="row"><span class="k">已进行</span><span class="v" id="vClock">—</span></div>
+        <div class="row"><span class="k">我的分数</span><span class="v" id="vScore">—</span></div>
+        <div class="row"><span class="k">进程 / 模块</span><span class="v mono" id="vProc">—</span></div>
+      </div>
+    </div>
+
+    <button class="primary" id="btnSettle" disabled>
+      秒 结 算
+      <small>立即走游戏原生结算</small>
+    </button>
+
+    <div class="secondary">
+      <label class="score-box">
+        <span>分数</span>
+        <input id="inScore" type="text" value="999999" inputmode="numeric" spellcheck="false" />
+      </label>
+      <button class="ghost" id="btnWin" disabled>秒赢第一</button>
+    </div>
+
+    <div class="log" id="log">
+      <div class="bullet"></div>
+      <span id="logText">等待游戏进程…</span>
+    </div>
+
+  </div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var wv = window.chrome && window.chrome.webview ? window.chrome.webview : null;
+
+  function post(msg) { if (wv) wv.postMessage(msg); }
+
+  var btnSettle = $('btnSettle');
+  var btnWin = $('btnWin');
+  var inScore = $('inScore');
+
+  // 点击按钮后短暂锁住状态轮询的文案，避免"正在写入…"被下一拍状态覆盖
+  var lockedLog = false;
+  var lockTimer = 0;
+
+  function setLog(text, kind) {
+    $('logText').textContent = text;
+    var box = $('log');
+    box.className = 'log' + (kind ? ' ' + kind : '');
+  }
+
+  function lockLog(ms) {
+    lockedLog = true;
+    clearTimeout(lockTimer);
+    lockTimer = setTimeout(function () { lockedLog = false; }, ms);
+  }
+
+  function render(s) {
+    var dot = $('linkDot');
+    if (!s.attached) {
+      dot.className = 'dot off';
+      $('linkText').textContent = '未连接';
+    } else if (s.live) {
+      dot.className = 'dot on';
+      $('linkText').textContent = '对局中 · PID ' + s.pid;
+    } else {
+      dot.className = 'dot idle';
+      $('linkText').textContent = '已连接 · PID ' + s.pid;
+    }
+
+    $('vState').textContent = s.state || '—';
+    $('vState').className = 'v' + (s.live ? ' good' : '');
+    $('vClock').textContent = s.clock || '—';
+
+    if (s.score >= 0) {
+      $('vScore').textContent = s.score;
+      $('vScore').className = 'v';
+    } else {
+      $('vScore').textContent = '—';
+      $('vScore').className = 'v';
+    }
+
+    $('vProc').textContent = s.attached
+      ? (s.pid + '  ' + s.gl + (s.popup ? '  ·  ' + s.popup : ''))
+      : (s.error || '—');
+
+    var canAct = s.attached && s.live && s.end < 0;
+    btnSettle.disabled = !canAct;
+    btnWin.disabled = !canAct;
+
+    if (!s.attached && s.error) setLog(s.error, 'bad');
+    else if (s.attached && !s.live && s.dialog) setLog(s.dialog, 'ok');
+    else if (s.attached && !s.live && !s.dialog && !lockedLog) {
+      setLog('等待对局开始…', '');
+    }
+  }
+
+  if (wv) {
+    wv.addEventListener('message', function (e) {
+      var d = e.data;
+      if (!d) return;
+      if (d.kind === 'log') {
+        setLog(d.text, d.ok ? 'ok' : 'bad');
+        lockLog(2500);
+        return;
+      }
+      render(d);
+    });
+  }
+
+  btnSettle.addEventListener('click', function () {
+    btnSettle.disabled = true;
+    setLog('正在写入结算倒计时…');
+    lockLog(4000);
+    post('settle');
+  });
+
+  btnWin.addEventListener('click', function () {
+    var n = parseInt(inScore.value, 10);
+    if (!(n > 0)) n = 999999;
+    if (n > 2000000000) n = 2000000000;
+    inScore.value = n;
+    btnWin.disabled = true;
+    setLog('正在置顶分数 ' + n + ' 并结算…');
+    lockLog(4000);
+    post('win|' + n);
+  });
+
+  inScore.addEventListener('input', function () {
+    this.value = this.value.replace(/[^\d]/g, '');
+  });
+
+  $('titlebar').addEventListener('mousedown', function (e) {
+    if (e.target.closest('.wbtn')) return;
+    if (e.button === 0) post('drag');
+  });
+
+  $('btnMin').addEventListener('click', function () { post('min'); });
+  $('btnClose').addEventListener('click', function () { post('close'); });
+
+  post('ready');
+})();
+</script>
+</body>
+</html>

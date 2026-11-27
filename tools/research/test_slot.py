@@ -75,7 +75,7 @@ TARGET = 120410020  # 磁铁lv5
 SLOTS = [0x26CDE058, 0x26CE4748]
 
 if len(sys.argv) > 1 and sys.argv[1] == 'restore':
-    data = json.load(open('work/slot_backup.json'))
+    data = json.load(open('work/04_logs/slot_backup.json'))
     for a, hx in data.items():
         print('restore', a, wr(int(a, 16), bytes.fromhex(hx)))
     sys.exit(0)
@@ -94,5 +94,5 @@ for a in SLOTS:
     print('slot', hex(a), cur.hex(' '))
     new = obj.to_bytes(4, 'little') + cur[4:]
     print(' write', wr(a, new), '->', rd(a, 16).hex(' '))
-json.dump(backup, open('work/slot_backup.json', 'w'))
+json.dump(backup, open('work/04_logs/slot_backup.json', 'w'))
 print('backup saved')

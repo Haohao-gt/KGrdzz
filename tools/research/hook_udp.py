@@ -15,7 +15,7 @@ PAGE_EXECUTE_READWRITE = 0x40
 PAGE_READWRITE = 0x04
 MEM = 0x3000
 WSASEND_IAT_RVA = 0x8D6BF8
-STATE = 'work/hook_udp_state.json'
+STATE = 'work/04_logs/hook_udp_state.json'
 
 pid = int(os.environ.get('WILDS_PID') or subprocess.check_output(['powershell', '-NoProfile', '-Command', "(Get-Process Wilds).Id"]).decode().split()[0])
 h = k32.OpenProcess(0x1F0FFF, False, pid)

@@ -17,3 +17,14 @@ __pycache__/
 icons/
 work/tables/
 release/
+
+# 本地备份与临时文件
+_backup/
+Wilds_Win32_Cache/
+_err.txt
+_out.txt
+HANDOFF-*.tmp
+
+# 各子项目构建产物
+*/bin/
+*/obj/

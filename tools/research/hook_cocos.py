@@ -17,7 +17,7 @@ MEM_COMMIT_RESERVE = 0x3000
 PAGE_EXECUTE_READWRITE = 0x40
 PAGE_READWRITE = 0x04
 SEND_IAT_RVA = 0x6108B4
-STATE = 'work/hook_cocos_state.json'
+STATE = 'work/04_logs/hook_cocos_state.json'
 
 pid = int(os.environ.get('WILDS_PID') or subprocess.check_output(['powershell', '-NoProfile', '-Command', "(Get-Process Wilds).Id"]).decode().split()[0])
 h = k32.OpenProcess(PROCESS_ALL_ACCESS, False, pid)

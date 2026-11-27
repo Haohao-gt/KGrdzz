@@ -88,11 +88,11 @@ if not obj:
     sys.exit(0)
 lst = refs(obj)
 print('refs', len(lst))
-fn = 'work/refs_%d_%s.json' % (cfg, mode)
+fn = 'work/04_logs/refs_%d_%s.json' % (cfg, mode)
 json.dump({'obj': obj, 'refs': lst}, open(fn, 'w'))
 print('saved', fn)
 if mode == 'after':
-    before = json.load(open('work/refs_%d_before.json' % cfg))
+    before = json.load(open('work/04_logs/refs_%d_before.json' % cfg))
     old = set(before['refs'])
     new = [x for x in lst if x not in old]
     print('new refs', len(new))

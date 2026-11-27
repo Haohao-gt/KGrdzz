@@ -3,10 +3,93 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>BUFF 编排台</title>
+  <meta name="color-scheme" content="dark" />
+  <title>KGrdzz</title>
+  <!--
+    首帧底色写在这里、写在外链样式之前：
+    浏览器默认画布是白的，外部 CSS 要到网络返回后才生效，
+    中间那段空窗就是启动时那道白闪。同步内联一条深色底把它盖掉。
+  -->
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #0e1114;
+      color-scheme: dark;
+    }
+
+    /* 启动底：一整块与界面同色的遮罩，把 WebView2 内部渲染的头几帧挡掉。
+       它没有文字、没有进度条——进度条由宿主窗口自己画，所以这里绝不会
+       出现第二条正在走的动画跟宿主打架。界面挂上 DOM 后由宿主发信号，
+       这一层线性淡出，界面就是"渐显"而不是"啪"地跳出来。
+
+       注意不加 will-change：那会把这层提到独立合成层，而窗口不可见时
+       合成器的时钟不推进，等窗口真出来时一步跳到终态，淡出就白做了。 */
+    #boot {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      background: #0e1114;
+      opacity: 1;
+      pointer-events: none;
+    }
+    /* 合成器热身：窗口刚显示的头一百毫秒里，浏览器因为没有"在动"的东西
+       会懒得提交帧，任何过渡都会被压成两三次跳变。挂一个几乎看不见的
+       脉冲动画，合成管线一直有活干，淡出才会是连续的。 */
+    @keyframes bootPulse {
+      0%   { opacity: 1; }
+      50%  { opacity: .994; }
+      100% { opacity: 1; }
+    }
+    #boot::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 2px;
+      height: 2px;
+      background: #0e1114;
+      animation: bootPulse 900ms linear infinite;
+    }
+  </style>
 </head>
 <body>
+  <div id="boot" aria-hidden="true"></div>
+
   <div id="app"></div>
+
   <script type="module" src="/src/main.js"></script>
+  <script>
+    // 撤启动底的两个触发：宿主窗口发 __bootReveal()（正常路径，和进度条接力），
+    // 或者兜底超时（宿主没发信号时也不留一块盖着内容的板子）。
+    (function () {
+      var boot = document.getElementById('boot');
+      if (!boot) return;
+      var gone = false;
+      var DUR = 460;
+
+      // 按 Date.now() 手动插值，不用 rAF / CSS transition：
+      // 窗口刚显示时渲染进程还在重建管线，rAF 会被节流成几十毫秒一次，
+      // 过渡就被压成两三次跳变。用绝对时间算进度，就算丢帧，轨迹仍是线性的。
+      function reveal() {
+        if (gone) return;
+        gone = true;
+        var t0 = Date.now();
+        var iv = setInterval(function () {
+          var p = (Date.now() - t0) / DUR;
+          if (p > 1) p = 1;
+          boot.style.opacity = String(1 - p);
+          if (p >= 1) {
+            clearInterval(iv);
+            if (boot.parentNode) boot.parentNode.removeChild(boot);
+          }
+        }, 12);
+      }
+
+      window.__bootReveal = reveal;
+      setTimeout(reveal, 12000);
+    })();
+  </script>
 </body>
 </html>

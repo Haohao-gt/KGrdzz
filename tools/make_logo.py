@@ -54,5 +54,5 @@ img.save('assets/logo.png')
 img.save('assets/app.ico', sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
 # 预览 32px
-img.resize((32, 32), Image.LANCZOS).resize((256, 256), Image.NEAREST).save('work/logo32_preview.png')
+img.resize((32, 32), Image.LANCZOS).resize((256, 256), Image.NEAREST).save('work/03_screenshots/final/logo32_preview.png')
 print('ok')

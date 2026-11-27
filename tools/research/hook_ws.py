@@ -16,7 +16,7 @@ MEM_COMMIT_RESERVE = 0x3000
 PAGE_EXECUTE_READWRITE = 0x40
 PAGE_READWRITE = 0x04
 SEND_IAT_RVA = 0xF0CC
-STATE = 'work/hook_ws_state.json'
+STATE = 'work/04_logs/hook_ws_state.json'
 
 pid = int(subprocess.check_output(['powershell', '-NoProfile', '-Command', "(Get-Process Wilds).Id"]).decode().split()[0])
 h = k32.OpenProcess(PROCESS_ALL_ACCESS, False, pid)

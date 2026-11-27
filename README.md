@@ -1,5 +1,7 @@
 # 野蛮人大作战 · 自定义 BUFF 编排台
 
+> **接手开发先看 [HANDOFF.md](HANDOFF.md)** —— 环境路径、偏移表、构建流程、已知坑、已放弃的路线，全在里面。
+
 一个本地桌面工具：读取游戏内升级时刷出的三张技能卡，按预设把它们替换成想要的技能，并支持 9 级升级的自动装填。
 
 配套一份完整的内存结构分析与实现思路，见 [docs/自定义BUFF实现思路.md](docs/自定义BUFF实现思路.md)。
@@ -17,8 +19,15 @@
 | 队列拖放 | 技能拖到队列格；队列格之间拖动交换位置；右键清空 |
 | 逐级自动 | 每级自动装填当前队列位，三张卡都写成同一技能，随便点 |
 | 装填保持 | 默认 120 秒内有效，超时未点卡则失效 |
+| 玩家面板 | 读全场玩家的昵称、角色、血量、坐标；支持锁血、锁上限、死亡保持 |
+| 吸人 | 八方向环绕自身或集中到指定方向，距离 0–100 可调，持续生效 |
+| 自定义添加道具 | 选种类 + 数量，走游戏原生道具调度（加类型状态 → 绑定 → 数量），14 种可用，切换种类先撤旧类型，圣水暂缺类型状态路径 |
+| 道具无间隔 | 去掉使用道具后的冷却，开关即时写回原字节 |
+| 无限选BUFF | 卡池顶到最高档后每选一手自动回退再出卡，每局最多送 40 手 |
 | 弹窗补丁 | 每次连接自动打掉启动时的报错弹窗 |
 | 自绘界面 | WebView2 + Vue3 + Tailwind，无边框窗口、自绘标题栏、高 DPI |
+
+当前版本 **2.4.0**（`app/` 程序集版本与 `webapp/package.json` 同步，设置页显示同一个号）。
 
 ## 快速开始
 
@@ -34,34 +43,58 @@ dist\野蛮人BUFF\WildsBuff.exe
 
 ## 构建
 
+一键（推荐，编译完自动同步到 `dist\野蛮人BUFF`）：
+
 ```bat
-:: 前端
-cd webapp
-npm install
-npm run build
-
-:: 宿主（.NET 9 + WebView2）
-dotnet build app\WildsBuff.csproj -c Release
-
-:: 运行
-python server.py
+build.bat
 ```
 
-把 `app\bin\Release\net9.0-windows\*`、`web\`、`server.py`、`assets\app.ico`、`assets\logo.png`、`icons\` 放到同一个目录即可便携运行。
+手动分步：
+
+```bat
+:: 从项目根目录执行
+npm.cmd --prefix webapp install
+npm.cmd --prefix webapp run build
+
+:: 宿主（.NET 9 + WebView2，引用库在 app\lib）
+dotnet build app\WildsBuff.csproj -c Release
+
+:: 一键同步成品后运行
+build.bat
+dist\野蛮人BUFF\WildsBuff.exe
+```
+
+前后端在同一个 C# 宿主进程内运行，通过 WebView2 消息桥通信。便携目录需要宿主编译输出、`web\`、`icons\`，将源资源 `assets\app.ico`、`assets\logo.png` 复制到便携根目录作为 `app.ico`、`logo.png`，以及将 `work\buff_catalog.csv` 放进 `work\` 子目录。`build.bat` 已包含同步步骤。
 
 ## 项目结构
 
 ```
-├─ server.py            本地后端：进程读写、卡池改写、HTTP API
-├─ app/                 C# WebView2 宿主（无边框窗口、自绘标题栏、内嵌图标）
+├─ HANDOFF.md           交接文档（环境、偏移、构建、坑）
+├─ build.bat / build.ps1 一键构建：前端、C#宿主及便携目录同步
+├─ app/                 C# WebView2 宿主、内存层与消息桥（单进程）
+│  └─ lib/              WebView2 托管库（编译期引用，随仓库提交，无需 NuGet 还原）
 ├─ webapp/              Vue3 + Tailwind 前端源码
+├─ web/                 前端构建产物（Vite 输出，同步到 dist\野蛮人BUFF\web）
+├─ dist/                便携版成品（WildsBuff.exe + WebView2库 + web + icons）
 ├─ assets/              LOGO 源文件与 ICO
 ├─ icons/               技能图标（从官网整理，按 CFG 命名）
 ├─ tools/               逆向辅助脚本（配置表提取、内存扫描、弹窗补丁等）
 │  └─ research/         一次性研究脚本（指针扫描、协议抓包尝试）
 ├─ docs/                实现思路、内存偏移、调研报告
-└─ work/                运行期临时文件（不提交）
+├─ release/             发布包与发布说明
+└─ work/                运行期临时文件（不提交，见 docs/work-目录说明.md）
+   ├─ buff_catalog.csv  技能目录，C#宿主启动时读取，勿移动
+   ├─ 01_game_extract/  游戏资源提取产物（配置表 / 图标 / 图集 / 网页快照）
+   ├─ 02_scripts/       调试脚本；ps1/ 与 probes/ 为归档子目录
+   ├─ 03_screenshots/   截图，按阶段分；archive_1114/ 为 1114 归档
+   ├─ 04_logs/          服务日志、内存快照、历史转储（dumps/）
+   ├─ 05_legacy/        早期原型 exe
+   ├─ 06_recon/         逆向侦察产物（指针链扫描、模块字符串）
+   ├─ 07_backup/        源码快照备份
+   └─ backup_asset/     资源包改动前备份（词库原始流，勿删）
 ```
+
+> `work/buff_catalog.csv` 是运行期依赖；`work/06_recon/player_model_names.json` 是角色名称映射的构建期依赖（编译为嵌入资源）。保留这两项；其他研究记录按需归档，不要整体清空 `work/`。
 
 ## 工作原理（简版）
 
