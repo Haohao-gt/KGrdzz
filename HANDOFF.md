@@ -355,3 +355,61 @@ docs/HANDOFF-2026-11-26-archive.md   上一版交接（2.4.0 验收、启动层�
 - **进场**：不能自造 `SEnterBattle`。两条候选路 —— (a) 补完 `Button::_clickEventListener` 定位后远程调用 `Btn_Match`/`Btn_Battle`；(b) 人机局由本地 `BattleManager::create` + `enterBattle` 构造，若 `SEnterBattle` 能在本地拼出来就能纯 call 进场（成本高，需先确认人机局是否也走服务器）。
 - **返厅**：现有 `Settle`（写 `BattleManager+0x160(OFF_END)=0`）是主路，结算后游戏自己回大厅。兜底才是调 `BattleResult*` 的按钮回调。
 - **全自动刷分**：依赖进场+返厅两条先通。当前只能做到「手动进局 → 自动改分 → 秒结算」。
+### 13.6 2026-11-27 22:00 死亡触发逆向结论（未完全解决）
+
+**目标**：搞清楚「死亡保持」为什么在某些实体上不生效，找到可靠的击杀入口。
+
+**已确认的四处关键代码**（`GameLogic.dll`，节内偏移需 `-0x1000` 换算，下面均为 RVA）：
+
+| RVA | 作用 | 调用约定 |
+|---|---|---|
+| `0x67260` | `Hero::hurt` 伤害入口 | thiscall，`ret 0xC`，栈参数 `damage, attackerId, ?` |
+| `0x67440` | `Hero::setBlood` 直接写血量 | thiscall，`ret 4`，栈参数 `newHp` |
+| `0x565A0` | `vtable+0x24`：`mov byte [Hero+0x15C], 1` | 标记「受过伤」 |
+| `0x692E0` | `Hero::update` 段含复活判定 | — |
+
+**`Hero::hurt` 关键分支**：
+```
+0x67294  cmp [ecx+0x258], 0     ; hp<=0 直接跳过整段
+0x672A6  cmp eax, [ebp+8]       ; hp vs damage
+0x672A9  jg  0x672DF            ; hp>damage → 正常扣血
+0x672B7  mov [eax+0x258], 0     ; hp<=damage → hp 归零
+0x672CA  mov [ecx+0x2B4], edx   ; Hero+0x2B4 = attackerId
+0x672D8  mov eax, [edx+0x24]
+0x672DB  call eax               ; → 0x565A0，置 Hero+0x15C=1
+0x672DF  sub edx, [ebp+8]       ; 正常扣血分支
+0x672EE  mov [eax+0x258], edx
+```
+
+**`Hero::setBlood` 钳制逻辑**：
+```
+0x6744F  mov [eax+0x258], ecx   ; 先无条件写入
+0x67458  movzx eax, byte [edx+0x45C]
+0x67461  je  0x674C1            ; 0x45C==0 → 不钳制直接返回
+0x6746F  cmp eax, [edx+0x254]   ; vs hpm
+0x67475  jle 0x6748B
+0x6747D  ... hp = hpm           ; 上限钳制
+0x6748B  cmp [ecx+0x258], 0
+0x6749A  movzx eax, byte [edx+0x15C]
+0x674A3  je  0x674AE            ; 0x15C==0 → [ebp-8]=1
+0x674A5  mov [ebp-8], 0         ; 0x15C!=0 → [ebp-8]=0
+0x674BB  mov [ecx+0x258], edx   ; hp = 0 或 1
+```
+**即：`0x15C == 0`（从未受伤）时血量下限被钳到 1，打不死；`0x15C != 0` 时允许归零。**
+
+**实测（对局 `bm=230733C0`，实体 `#412 ent=34C59F18` 313/510）**：
+- 远程 `CreateRemoteThread` 调 `RVA 0x67260(hero, damage=999999, attackerId=129)`，stub 21 字节，退出码 0
+- 结果：`hp 313 → 0`，`Hero+0x2B4 = 129`（攻击者记录成功），`Hero+0x15C` 最低字节 `0x00 → 0x01`
+- **但 `state+4` 仍为 0（活着），`state+8` 仍为 -302，此后 8 秒不变**
+
+**对照（未受伤实体 `#548`）**：`0x2B4 = -1`，`0x15C = 0x01010100`；受伤后 `#412` 为 `0x01010101`。
+
+**结论**：
+1. `hurt` 是可靠的**伤害注入**入口（伤害统计、击杀归属、受伤回调全部走原生路径），但**不直接切换死亡状态**。
+2. `Hero+0x15C` 是「是否受过伤」标志，不是死亡开关。写它就是「已经允许死」，不是「去死」。
+3. `hp<=0` 的 `cmp` 全库只有 3 处（`0x67294`、`0x6748E`、`0x6BC5F`），全部在伤害/钳制函数里；**没有任何一处切换 `state+4`**。死亡状态由状态机或对战层驱动，不在 `Hero` 自身。
+4. 现有「死亡保持」的 `hp=0 + [0x15C]=1` 实际就是手动复现了 `hurt` 的终态（两个字段都到位），所以它在多数实体上有效；失效场景说明还缺第三个条件（大概率在 `BattleManager` 侧的死亡扫描）。
+
+**未解**：`state+4` 的写入者。搜索 `cmp byte [reg+0x15C], 0` 零命中（该标志用 `movzx`+`test` 读取，非 `cmp`），说明死亡判定不走这个分支。下一步应在 `BattleManager::updateSingleFrame` 或 `PlayerInfoManager` 里找「遍历实体 → 检查 hp → 置死」的循环。
+
+**对工具的处置**：保持现有「死亡保持」实现不变（已验证可用），不引入 `hurt`（会造成伤害统计污染但杀不死，没有收益）。
