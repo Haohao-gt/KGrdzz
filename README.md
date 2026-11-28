@@ -9,7 +9,7 @@
 
 ## 快速开始（普通用户）
 
-1. 下载 `KGrdzz-2.5.0-win64-便携版.zip`（Releases 里就是最新版）。
+1. 下载 `KGrdzz-2.5.0-win64-portable.zip`（Releases 里就是最新版）。
 2. 解压到**任意普通目录**，比如 `D:\KGrdzz`。别放 `C:\Program Files`——那里写不了日志。
 3. 先开游戏，进大厅或对局，再双击 `KGrdzz.exe`。
 4. 顶部状态灯从「未连接」变成「对战中」/「等待对局」后，开始勾开关、改数值。
@@ -69,7 +69,7 @@ pack.ps1      打包便携版 zip（构建 + 签名 + 校验）
 ## 打包发布
 
 ```powershell
-.\pack.ps1     # → release\KGrdzz-<ver>-win64-便携版.zip，并打印 SHA256
+.\pack.ps1     # → release\KGrdzz-<ver>-win64-portable.zip，并打印 SHA256
 ```
 
 `pack.ps1` 依次做：构建 → 拷 `使用说明.txt` → 删 `work/` → 生成签名清单并验签 → 宿主自检 `--selftest guard` →

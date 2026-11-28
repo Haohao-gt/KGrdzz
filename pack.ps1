@@ -1,4 +1,4 @@
-﻿# 打发布包：构建 → release\KGrdzz-<版本>\ → release\KGrdzz-<版本>-win64-便携版.zip
+﻿# 打发布包：构建 → release\KGrdzz-<版本>\ → release\KGrdzz-<版本>-win64-portable.zip
 #
 # 用法：
 #   .\pack.ps1              # 全量（前端 + 宿主自包含）并出 zip
@@ -16,7 +16,7 @@ $csproj = Join-Path $root 'app\KGrdzz.csproj'
 $version = ([xml][IO.File]::ReadAllText($csproj)).Project.PropertyGroup.Version
 $name = "KGrdzz-$version"
 $stage = Join-Path $root "release\$name"
-if (-not $ZipPath) { $ZipPath = Join-Path $root "release\$name-win64-便携版.zip" }
+if (-not $ZipPath) { $ZipPath = Join-Path $root "release\$name-win64-portable.zip" }
 
 if (-not $SkipBuild) {
     & (Join-Path $root 'build.ps1') -Dest $stage
