@@ -1,0 +1,542 @@
+{
+  "character/babarian/babaliu_886_s.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 10281,
+    "SkinName": "巴巴六"
+  },
+  "character/babarian/babaliu_886_x.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 10281,
+    "SkinName": "巴巴六"
+  },
+  "character/babarian/babaliu/babaliu_shenshi_s.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 20281,
+    "SkinName": "绅士"
+  },
+  "character/babarian/babaliu/babaliu_shenshi_x.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 20281,
+    "SkinName": "绅士"
+  },
+  "character/babarian/manwang/babaliu03_s.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 30281,
+    "SkinName": "屠龙勇者"
+  },
+  "character/babarian/manwang/babaliu03_x.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 30281,
+    "SkinName": "屠龙勇者"
+  },
+  "character/babarian/babaliu/babaliu_summer_s.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 40281,
+    "SkinName": "六六六"
+  },
+  "character/babarian/babaliu/babaliu_summer_x.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 40281,
+    "SkinName": "六六六"
+  },
+  "character/babarian/babaliu/babaliu_zhagnfei_s.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 50281,
+    "SkinName": "破马张飞"
+  },
+  "character/babarian/babaliu/babaliu_zhangfei_x.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 50281,
+    "SkinName": "破马张飞"
+  },
+  "character/babarian/babaliu/babaliu_superman_s.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 60281,
+    "SkinName": "巴巴侠"
+  },
+  "character/babarian/babaliu/babaliu_superman_x.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 60281,
+    "SkinName": "巴巴侠"
+  },
+  "character/babarian/babaliu/babaliu_erha_s.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 70281,
+    "SkinName": "二哈哈"
+  },
+  "character/babarian/babaliu/babaliu_erha_x.c3b": {
+    "HeroId": 10280,
+    "HeroName": "巴巴六",
+    "SkinId": 70281,
+    "SkinName": "二哈哈"
+  },
+  "character/babarian/wawali_s.c3b": {
+    "HeroId": 20280,
+    "HeroName": "瓦瓦莉",
+    "SkinId": 510281,
+    "SkinName": "瓦瓦莉"
+  },
+  "character/babarian/wawali_x.c3b": {
+    "HeroId": 20280,
+    "HeroName": "瓦瓦莉",
+    "SkinId": 510281,
+    "SkinName": "瓦瓦莉"
+  },
+  "character/babarian/wawali/wawali_rabbit_s.c3b": {
+    "HeroId": 20280,
+    "HeroName": "瓦瓦莉",
+    "SkinId": 520281,
+    "SkinName": "兔女郎"
+  },
+  "character/babarian/wawali/wawali_rabbit_x.c3b": {
+    "HeroId": 20280,
+    "HeroName": "瓦瓦莉",
+    "SkinId": 520281,
+    "SkinName": "兔女郎"
+  },
+  "character/babarian/wawali/wawali_summer_s.c3b": {
+    "HeroId": 20280,
+    "HeroName": "瓦瓦莉",
+    "SkinId": 530281,
+    "SkinName": "夏夜流萤"
+  },
+  "character/babarian/wawali/wawali_summer_x.c3b": {
+    "HeroId": 20280,
+    "HeroName": "瓦瓦莉",
+    "SkinId": 530281,
+    "SkinName": "夏夜流萤"
+  },
+  "character/babarian/wawali/wawali_meimo_s.c3b": {
+    "HeroId": 20280,
+    "HeroName": "瓦瓦莉",
+    "SkinId": 540281,
+    "SkinName": "魅颜魔王"
+  },
+  "character/babarian/wawali/wawali_meimo_x.c3b": {
+    "HeroId": 20280,
+    "HeroName": "瓦瓦莉",
+    "SkinId": 540281,
+    "SkinName": "魅颜魔王"
+  },
+  "character/babarian/wawali/wawali_tulong_s.c3b": {
+    "HeroId": 20280,
+    "HeroName": "瓦瓦莉",
+    "SkinId": 550281,
+    "SkinName": "屠龙魅影"
+  },
+  "character/babarian/wawali/wawali_tulong_x.c3b": {
+    "HeroId": 20280,
+    "HeroName": "瓦瓦莉",
+    "SkinId": 550281,
+    "SkinName": "屠龙魅影"
+  },
+  "character/babarian/kakaban01_s.c3b": {
+    "HeroId": 30280,
+    "HeroName": "卡卡班",
+    "SkinId": 1010281,
+    "SkinName": "卡卡班"
+  },
+  "character/babarian/kakaban01_x.c3b": {
+    "HeroId": 30280,
+    "HeroName": "卡卡班",
+    "SkinId": 1010281,
+    "SkinName": "卡卡班"
+  },
+  "character/babarian/aiji/aiji_kakaban_s.c3b": {
+    "HeroId": 30280,
+    "HeroName": "卡卡班",
+    "SkinId": 1020281,
+    "SkinName": "阿努卡班"
+  },
+  "character/babarian/aiji/aiji_kakaban_x.c3b": {
+    "HeroId": 30280,
+    "HeroName": "卡卡班",
+    "SkinId": 1020281,
+    "SkinName": "阿努卡班"
+  },
+  "character/babarian/manwang/manwang_kakaban_s.c3b": {
+    "HeroId": 30280,
+    "HeroName": "卡卡班",
+    "SkinId": 1030281,
+    "SkinName": "屠龙狂者"
+  },
+  "character/babarian/manwang/manwang_kakaban_x.c3b": {
+    "HeroId": 30280,
+    "HeroName": "卡卡班",
+    "SkinId": 1030281,
+    "SkinName": "屠龙狂者"
+  },
+  "character/babarian/kakaban/guanyu_kakaban_s.c3b": {
+    "HeroId": 30280,
+    "HeroName": "卡卡班",
+    "SkinId": 1040281,
+    "SkinName": "义薄云天"
+  },
+  "character/babarian/kakaban/guanyu_kakaban_x.c3b": {
+    "HeroId": 30280,
+    "HeroName": "卡卡班",
+    "SkinId": 1040281,
+    "SkinName": "义薄云天"
+  },
+  "character/babarian/kakaban/nengmian_kakaban_s.c3b": {
+    "HeroId": 30280,
+    "HeroName": "卡卡班",
+    "SkinId": 1050281,
+    "SkinName": "建御雷神"
+  },
+  "character/babarian/kakaban/nengmian_kakaban_x.c3b": {
+    "HeroId": 30280,
+    "HeroName": "卡卡班",
+    "SkinId": 1050281,
+    "SkinName": "建御雷神"
+  },
+  "character/babarian/maonv_s.c3b": {
+    "HeroId": 40280,
+    "HeroName": "摩摩可",
+    "SkinId": 1510281,
+    "SkinName": "摩摩可"
+  },
+  "character/babarian/maonv_x.c3b": {
+    "HeroId": 40280,
+    "HeroName": "摩摩可",
+    "SkinId": 1510281,
+    "SkinName": "摩摩可"
+  },
+  "character/babarian/aiji/aiji_maonv_s.c3b": {
+    "HeroId": 40280,
+    "HeroName": "摩摩可",
+    "SkinId": 1520281,
+    "SkinName": "贝斯特可"
+  },
+  "character/babarian/aiji/aiji_maonv_x.c3b": {
+    "HeroId": 40280,
+    "HeroName": "摩摩可",
+    "SkinId": 1520281,
+    "SkinName": "贝斯特可"
+  },
+  "character/babarian/momoke/maonv_christmas_s.c3b": {
+    "HeroId": 40280,
+    "HeroName": "摩摩可",
+    "SkinId": 1530281,
+    "SkinName": "圣诞欢歌"
+  },
+  "character/babarian/momoke/maonv_christmas_x.c3b": {
+    "HeroId": 40280,
+    "HeroName": "摩摩可",
+    "SkinId": 1530281,
+    "SkinName": "圣诞欢歌"
+  },
+  "character/babarian/momoke/maonv_hefeng_s.c3b": {
+    "HeroId": 40280,
+    "HeroName": "摩摩可",
+    "SkinId": 1540281,
+    "SkinName": "千面狐"
+  },
+  "character/babarian/momoke/maonv_hefeng_x.c3b": {
+    "HeroId": 40280,
+    "HeroName": "摩摩可",
+    "SkinId": 1540281,
+    "SkinName": "千面狐"
+  },
+  "character/babarian/momoke/maonv_tulong_s.c3b": {
+    "HeroId": 40280,
+    "HeroName": "摩摩可",
+    "SkinId": 1550281,
+    "SkinName": "屠龙梦魇"
+  },
+  "character/babarian/momoke/maonv_tulong_x.c3b": {
+    "HeroId": 40280,
+    "HeroName": "摩摩可",
+    "SkinId": 1550281,
+    "SkinName": "屠龙梦魇"
+  },
+  "character/babarian/sasata01_s.c3b": {
+    "HeroId": 50280,
+    "HeroName": "萨萨塔",
+    "SkinId": 2010281,
+    "SkinName": "萨萨塔"
+  },
+  "character/babarian/sasata01_x.c3b": {
+    "HeroId": 50280,
+    "HeroName": "萨萨塔",
+    "SkinId": 2010281,
+    "SkinName": "萨萨塔"
+  },
+  "character/babarian/aiji/aiji_sasata01_s.c3b": {
+    "HeroId": 50280,
+    "HeroName": "萨萨塔",
+    "SkinId": 2020281,
+    "SkinName": "普普塔"
+  },
+  "character/babarian/aiji/aiji_sasata01_x.c3b": {
+    "HeroId": 50280,
+    "HeroName": "萨萨塔",
+    "SkinId": 2020281,
+    "SkinName": "普普塔"
+  },
+  "character/babarian/sasata/sasata01_joker_s.c3b": {
+    "HeroId": 50280,
+    "HeroName": "萨萨塔",
+    "SkinId": 2030281,
+    "SkinName": "玩笑魔王"
+  },
+  "character/babarian/sasata/sasata01_joker_x.c3b": {
+    "HeroId": 50280,
+    "HeroName": "萨萨塔",
+    "SkinId": 2030281,
+    "SkinName": "玩笑魔王"
+  },
+  "character/babarian/sasata/sasata01_tiger_s.c3b": {
+    "HeroId": 50280,
+    "HeroName": "萨萨塔",
+    "SkinId": 2040281,
+    "SkinName": "虎头小宝"
+  },
+  "character/babarian/sasata/sasata01_tiger_x.c3b": {
+    "HeroId": 50280,
+    "HeroName": "萨萨塔",
+    "SkinId": 2040281,
+    "SkinName": "虎头小宝"
+  },
+  "character/babarian/guannan01_s.c3b": {
+    "HeroId": 60280,
+    "HeroName": "巴巴菜",
+    "SkinId": 2510281,
+    "SkinName": "巴巴菜"
+  },
+  "character/babarian/guannan01_x.c3b": {
+    "HeroId": 60280,
+    "HeroName": "巴巴菜",
+    "SkinId": 2510281,
+    "SkinName": "巴巴菜"
+  },
+  "character/babarian/babacai/babacai_jiche_s.c3b": {
+    "HeroId": 60280,
+    "HeroName": "巴巴菜",
+    "SkinId": 2520281,
+    "SkinName": "狂暴车手"
+  },
+  "character/babarian/babacai/babacai_jiche_x.c3b": {
+    "HeroId": 60280,
+    "HeroName": "巴巴菜",
+    "SkinId": 2520281,
+    "SkinName": "狂暴车手"
+  },
+  "character/babarian/babatu_s.c3b": {
+    "HeroId": 70280,
+    "HeroName": "暴暴兔",
+    "SkinId": 3010281,
+    "SkinName": "暴暴兔"
+  },
+  "character/babarian/babatu_x.c3b": {
+    "HeroId": 70280,
+    "HeroName": "暴暴兔",
+    "SkinId": 3010281,
+    "SkinName": "暴暴兔"
+  },
+  "character/babarian/football/football_babatu_s.c3b": {
+    "HeroId": 70280,
+    "HeroName": "暴暴兔",
+    "SkinId": 3020281,
+    "SkinName": "射门高手"
+  },
+  "character/babarian/football/football_babatu_x.c3b": {
+    "HeroId": 70280,
+    "HeroName": "暴暴兔",
+    "SkinId": 3020281,
+    "SkinName": "射门高手"
+  },
+  "character/babarian/football/babatu_baobaoxia_s.c3b": {
+    "HeroId": 70280,
+    "HeroName": "暴暴兔",
+    "SkinId": 3030281,
+    "SkinName": "暴暴侠"
+  },
+  "character/babarian/football/babatu_baobaoxia_x.c3b": {
+    "HeroId": 70280,
+    "HeroName": "暴暴兔",
+    "SkinId": 3030281,
+    "SkinName": "暴暴侠"
+  },
+  "character/babarian/887_s.c3b": {
+    "HeroId": 80280,
+    "HeroName": "巴巴琪",
+    "SkinId": 3510281,
+    "SkinName": "巴巴琪"
+  },
+  "character/babarian/887_x.c3b": {
+    "HeroId": 80280,
+    "HeroName": "巴巴琪",
+    "SkinId": 3510281,
+    "SkinName": "巴巴琪"
+  },
+  "character/babarian/babaqi/887_Halloween_s.c3b": {
+    "HeroId": 80280,
+    "HeroName": "巴巴琪",
+    "SkinId": 3520281,
+    "SkinName": "不给糖就捣蛋"
+  },
+  "character/babarian/babaqi/887_Halloween_x.c3b": {
+    "HeroId": 80280,
+    "HeroName": "巴巴琪",
+    "SkinId": 3520281,
+    "SkinName": "不给糖就捣蛋"
+  },
+  "character/babarian/babashu01_s.c3b": {
+    "HeroId": 90280,
+    "HeroName": "皮皮潘",
+    "SkinId": 4010281,
+    "SkinName": "皮皮潘"
+  },
+  "character/babarian/babashu01_x.c3b": {
+    "HeroId": 90280,
+    "HeroName": "皮皮潘",
+    "SkinId": 4010281,
+    "SkinName": "皮皮潘"
+  },
+  "character/babarian/pipipan/babashu_bee_s.c3b": {
+    "HeroId": 90280,
+    "HeroName": "皮皮潘",
+    "SkinId": 4020281,
+    "SkinName": "寻梦蜂王"
+  },
+  "character/babarian/pipipan/babashu_bee_x.c3b": {
+    "HeroId": 90280,
+    "HeroName": "皮皮潘",
+    "SkinId": 4020281,
+    "SkinName": "寻梦蜂王"
+  },
+  "character/babarian/beibeila_s.c3b": {
+    "HeroId": 100280,
+    "HeroName": "贝贝拉",
+    "SkinId": 4510281,
+    "SkinName": "贝贝拉"
+  },
+  "character/babarian/beibeila_x.c3b": {
+    "HeroId": 100280,
+    "HeroName": "贝贝拉",
+    "SkinId": 4510281,
+    "SkinName": "贝贝拉"
+  },
+  "character/babarian/beibeila/beibeila_bingxuenvwang_s.c3b": {
+    "HeroId": 100280,
+    "HeroName": "贝贝拉",
+    "SkinId": 4520281,
+    "SkinName": "冰雪女王"
+  },
+  "character/babarian/beibeila/beibeila_bingxuenvwang_x.c3b": {
+    "HeroId": 100280,
+    "HeroName": "贝贝拉",
+    "SkinId": 4520281,
+    "SkinName": "冰雪女王"
+  },
+  "character/babarian/papaqi/papaqi_s.c3b": {
+    "HeroId": 110280,
+    "HeroName": "圈圈熊",
+    "SkinId": 5010281,
+    "SkinName": "圈圈熊"
+  },
+  "character/babarian/papaqi/papaqi_x.c3b": {
+    "HeroId": 110280,
+    "HeroName": "圈圈熊",
+    "SkinId": 5010281,
+    "SkinName": "圈圈熊"
+  },
+  "character/babarian/papaqi/papaqi_panda_s.c3b": {
+    "HeroId": 110280,
+    "HeroName": "圈圈熊",
+    "SkinId": 5020281,
+    "SkinName": "为了圣光"
+  },
+  "character/babarian/papaqi/papaqi_panda_x.c3b": {
+    "HeroId": 110280,
+    "HeroName": "圈圈熊",
+    "SkinId": 5020281,
+    "SkinName": "为了圣光"
+  },
+  "character/babarian/papaqi_skin/papaqi_panda_s.c3b": {
+    "HeroId": 110280,
+    "HeroName": "圈圈熊",
+    "SkinId": 5030281,
+    "SkinName": "为了部落"
+  },
+  "character/babarian/papaqi_skin/papaqi_panda_x.c3b": {
+    "HeroId": 110280,
+    "HeroName": "圈圈熊",
+    "SkinId": 5030281,
+    "SkinName": "为了部落"
+  },
+  "character/babarian/timi/timi_s.c3b": {
+    "HeroId": 120280,
+    "HeroName": "缇缇米",
+    "SkinId": 5510281,
+    "SkinName": "缇缇米"
+  },
+  "character/babarian/timi/timi_x.c3b": {
+    "HeroId": 120280,
+    "HeroName": "缇缇米",
+    "SkinId": 5510281,
+    "SkinName": "缇缇米"
+  },
+  "character/babarian/luoluoge/luoluoge_s.c3b": {
+    "HeroId": 130280,
+    "HeroName": "九九六",
+    "SkinId": 6010281,
+    "SkinName": "九九六"
+  },
+  "character/babarian/luoluoge/luoluoge_x.c3b": {
+    "HeroId": 130280,
+    "HeroName": "九九六",
+    "SkinId": 6010281,
+    "SkinName": "九九六"
+  },
+  "character/babarian/luoluoge/luoluoge_liubei_s.c3b": {
+    "HeroId": 130280,
+    "HeroName": "九九六",
+    "SkinId": 6020281,
+    "SkinName": "仁义无双"
+  },
+  "character/babarian/luoluoge/luoluoge_liubei_x.c3b": {
+    "HeroId": 130280,
+    "HeroName": "九九六",
+    "SkinId": 6020281,
+    "SkinName": "仁义无双"
+  },
+  "character/babarian/guguji/guba_s.c3b": {
+    "HeroId": 140280,
+    "HeroName": "菇菇姬",
+    "SkinId": 6510281,
+    "SkinName": "菇菇姬"
+  },
+  "character/babarian/guguji/guba_x.c3b": {
+    "HeroId": 140280,
+    "HeroName": "菇菇姬",
+    "SkinId": 6510281,
+    "SkinName": "菇菇姬"
+  },
+  "character/babarian/guguji/guba_xiaohongmao_s.c3b": {
+    "HeroId": 140280,
+    "HeroName": "菇菇姬",
+    "SkinId": 6520281,
+    "SkinName": "小红帽"
+  },
+  "character/babarian/guguji/guba_xiaohongmao_x.c3b": {
+    "HeroId": 140280,
+    "HeroName": "菇菇姬",
+    "SkinId": 6520281,
+    "SkinName": "小红帽"
+  }
+}

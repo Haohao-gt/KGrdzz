@@ -13,10 +13,16 @@ __pycache__/
 *.etl
 *.pcap
 
-# 游戏素材（不随仓库分发）
+# 游戏素材（不随仓库分发；data/ 里的配置表才随仓库走）
 icons/
 work/tables/
+
+# 发布包
 release/
+*.zip
+
+# 发行私钥：只在发行机上存在，绝不入库
+signing/private.key.json
 
 # 本地备份与临时文件
 _backup/
@@ -24,6 +30,9 @@ Wilds_Win32_Cache/
 _err.txt
 _out.txt
 HANDOFF-*.tmp
+*.user
+*.suo
+.vs/
 
 # 各子项目构建产物
 */bin/

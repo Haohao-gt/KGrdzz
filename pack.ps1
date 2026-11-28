@@ -1,0 +1,74 @@
+﻿# 打发布包：构建 → release\KGrdzz-<版本>\ → release\KGrdzz-<版本>-win64-便携版.zip
+#
+# 用法：
+#   .\pack.ps1              # 全量（前端 + 宿主自包含）并出 zip
+#   .\pack.ps1 -SkipBuild   # 只把已有的 dist\KGrdzz 重新压一次
+param(
+    [switch]$SkipBuild,
+    [string]$ZipPath
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $root
+
+$csproj = Join-Path $root 'app\KGrdzz.csproj'
+$version = ([xml][IO.File]::ReadAllText($csproj)).Project.PropertyGroup.Version
+$name = "KGrdzz-$version"
+$stage = Join-Path $root "release\$name"
+if (-not $ZipPath) { $ZipPath = Join-Path $root "release\$name-win64-便携版.zip" }
+
+if (-not $SkipBuild) {
+    & (Join-Path $root 'build.ps1') -Dest $stage
+    if ($LASTEXITCODE -ne 0) { throw '构建失败，停止打包' }
+} else {
+    if (-not (Test-Path (Join-Path $stage 'KGrdzz.exe'))) { throw "没有可打包的产物：$stage" }
+}
+
+# 面向用户的说明放在包根目录；源码目录里也留一份，改文案只改一处
+$guide = Join-Path $root '使用说明.txt'
+if (-not (Test-Path $guide)) { throw '缺少 使用说明.txt' }
+Copy-Item $guide (Join-Path $stage '使用说明.txt') -Force
+
+# 解压后直接跑，不要有随机的日志/缓存混进去
+$logs = Join-Path $stage 'work'
+if (Test-Path $logs) { Remove-Item $logs -Recurse -Force }
+
+# ── 签名：清单 + 独立签名，宿主启动时用内置公钥自证 ──────────────────
+$signScript = Join-Path $root 'signing\wilds-sign.ps1'
+$privKey = Join-Path $root 'signing\private.key.json'
+if (Test-Path $privKey) {
+    Write-Host '签名发布包…' -ForegroundColor Cyan
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $signScript -Sign $stage
+    if ($LASTEXITCODE -ne 0) { throw '签名失败' }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $signScript -Verify $stage
+    if ($LASTEXITCODE -ne 0) { throw '签名校验失败' }
+
+    # 让宿主自己再验一遍：能跑通才算这份包在用户机上会认作“官方”
+    $exe = Join-Path $stage 'KGrdzz.exe'
+    & $exe --selftest guard | Out-Null
+    $rc = $LASTEXITCODE
+    $log = Join-Path $stage 'work\04_logs\selftest.log'
+    if (Test-Path $log) {
+        Get-Content $log | Select-Object -Last 4 | ForEach-Object { Write-Host "  $_" }
+    }
+    # 自检会生成日志目录，别把随机文件带进包
+    foreach ($junk in 'work', 'wilds_log') {
+        $p = Join-Path $stage $junk
+        if (Test-Path $p) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    if ($rc -ne 0) { throw "宿主自检认为这不是官方构建（exit $rc）" }
+} else {
+    Write-Host '警告：没有发行私钥 signing\private.key.json，本次包不带签名（宿主会挂“非官方构建”水印）' -ForegroundColor Yellow
+}
+
+if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
+Write-Host "压缩中…（约 1 分钟，自包含产物 100MB+）" -ForegroundColor Cyan
+Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $ZipPath -CompressionLevel Optimal
+if (-not (Test-Path $ZipPath)) { throw '压缩失败' }
+
+$zipMB = [math]::Round((Get-Item $ZipPath).Length / 1MB, 1)
+$hash = (Get-FileHash $ZipPath -Algorithm SHA256).Hash
+Write-Host ''
+Write-Host "发布包：$ZipPath  ($zipMB MB)" -ForegroundColor Green
+Write-Host "SHA256：$hash"

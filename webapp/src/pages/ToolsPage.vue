@@ -86,6 +86,10 @@ const F = reactive([
   { k: 'skilllv', n: '技能档位', v: 8,       lock: false, grp: 'a' },
   // 数值修改 · 娱乐
   { k: 'size',    n: '人物大小', v: 350,     lock: false, grp: 'b' },
+  // 碰撞体积 = Entity+0x14C（Entity::getPhysicalRadius @ GameLogic!0x1000BCE0）。
+  // 改小能钻缝、改大会被墙卡住。自然值跟角色走（不是常数），所以留空 = 锁当前实际值，
+  // 否则一勾就把人物压成一个点。
+  { k: 'collision', n: '碰撞体积', v: null,  lock: true,  grp: 'b', follow: true },
   { k: 'kills',   n: '击杀数',   v: 100,     lock: true,  grp: 'b' },
   // 结算按 K/D/A 算英雄熟练度：死亡数填负数就是加分项（-9999 结算能加近两万）。
   { k: 'deaths',  n: '死亡数',   v: 0,       lock: false, grp: 'b', neg: true },
@@ -205,16 +209,19 @@ async function post(url, body, blockText) {
 /* 改：锁定项切换锁定态，普通项单次写入 */
 async function doChange(f) {
   if (!entReady.value) return showToast('未定位到本地玩家实体（实体链为空）', 'err')
+  // follow 项留空 = 不指定值，后端按「读当前值再锁」处理（碰撞体积就是这类）
+  const blank = f.follow && (f.v === null || f.v === '' || f.v === undefined)
+  const raw = blank ? Number.NaN : Number(f.v)
   // 整数字段填负数：直接说清楚，别让后端悄悄夹成 0
-  const raw = Number(f.v)
-  if (Number.isFinite(raw) && raw < 0 && !f.float) {
+  if (!blank && Number.isFinite(raw) && raw < 0 && !f.float) {
     f.v = 0
     return showToast(`${f.n} 不支持负数，已按 0 处理`, 'err')
   }
-  if (!Number.isFinite(raw)) return showToast(`${f.n} 要填数字`, 'err')
+  if (!blank && !Number.isFinite(raw)) return showToast(`${f.n} 要填数字`, 'err')
+  const payload = blank ? null : Number(f.v)
   const d = f.lock
-    ? await post('/api/cheat/lock', { key: f.k, on: !isLocked(f), value: Number(f.v) })
-    : await post('/api/cheat/write', { key: f.k, value: Number(f.v) })
+    ? await post('/api/cheat/lock', { key: f.k, on: !isLocked(f), value: payload })
+    : await post('/api/cheat/write', { key: f.k, value: blank ? null : payload })
   if (d && d.ok) flash(f.k)
   return d
 }

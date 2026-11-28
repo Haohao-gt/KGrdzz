@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     // 「真实选卡」：让点出来的卡真的落到英雄身上，并且突破「一局只有几格技能槽」的限制。
     //

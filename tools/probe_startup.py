@@ -106,7 +106,7 @@ def stats(img):
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     exe = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        root, "dist", "野蛮人BUFF", "WildsBuff.exe")
+        root, "dist", "KGrdzz", "KGrdzz.exe")
     dur = float(sys.argv[2]) if len(sys.argv) > 2 else 7.0
     outdir = os.path.join(root, "work", "03_screenshots", "startup_probe")
     os.makedirs(outdir, exist_ok=True)
@@ -114,7 +114,7 @@ def main():
         if f.endswith(".png"):
             os.remove(os.path.join(outdir, f))
 
-    subprocess.run(["taskkill", "/F", "/IM", "WildsBuff.exe"], capture_output=True)
+    subprocess.run(["taskkill", "/F", "/IM", "KGrdzz.exe"], capture_output=True)
     time.sleep(0.6)
 
     p = subprocess.Popen([exe], cwd=os.path.dirname(exe))

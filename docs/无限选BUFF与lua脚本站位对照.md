@@ -55,7 +55,7 @@ p[1].value = "0"; p[1].freeze = true
 
 ### 1.3.1 局内实测记录（2026-11-26）
 
-自检入口：`WildsBuff.exe --selftest endless [--force 1|2] [--on 1 --seconds N]`，日志写 `work/04_logs/selftest.log`。
+自检入口：`KGrdzz.exe --selftest endless [--force 1|2] [--on 1 --seconds N]`，日志写 `work/04_logs/selftest.log`。
 
 - `--force 1`（跨档验证，低风险）：lv=1、分数压到 119，再写 120 →
   `t=0.3s lv=2 分数=120 上次出卡=1 卡池级=2 手牌=3 卡=cfg:120370020/cfg:462280020/cfg:120340020`。
@@ -171,9 +171,9 @@ inc control[4]（落地数）; ret 4
 ### 3.3 自检
 
 ```
-WildsBuff.exe --selftest stub                  ; 只打印跳板字节，不碰游戏
-WildsBuff.exe --selftest switch --key skill_pick --on 1
-WildsBuff.exe --selftest switch --key skill_pick --on 0
+KGrdzz.exe --selftest stub                  ; 只打印跳板字节，不碰游戏
+KGrdzz.exe --selftest switch --key skill_pick --on 1
+KGrdzz.exe --selftest switch --key skill_pick --on 0
 ```
 
 `--selftest stub` 输出的 124 字节用 capstone 反汇编核对过：两处 `jmp` 目标分别是 `logic+0x4C980`（原函数）和跳板内 armed 段，`call dword [logic+0xC82E8]` 指向 getConfigID，`ret 4` 弹掉 cardNo，全部边界都钳过。

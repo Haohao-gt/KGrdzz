@@ -1,4 +1,4 @@
-# 交接文档 · 野蛮人BUFF
+# 交接文档 · KGrdzz
 
 > 给下一个会话看的。看完这一页就能上手，不用再翻历史。
 > 最后更新：2026-11-26 18:40（2.4.0 打包；真实对局验收全部通过：八方向/指定方向吸人、道具无间隔、14 种自定义道具与种类切换、昵称与角色、设置页说明与版本）
@@ -34,8 +34,8 @@
 - 工具只在游戏启动后才能连上；连上后 `game.pid` 才有值
 - 窗口固定 **800×600 实际像素**：`AutoScaleMode.None`，`ApplyDpi` 固定 `ClientSize` 以及相同的 `MinimumSize` / `MaximumSize`；系统 DPI 变化后仍重新应用这一尺寸。
 - 设置中的组件缩放为75%–150%、每档5%，只修改 WebView2 `ZoomFactor`；100%保留系统DPI的正常渲染，不反向抵消DPI。120DPI下100%的CSS视口为640×480，窗口仍为800×600。
-- 当前版本 **2.4.0**：运行目录 `dist/野蛮人BUFF/`（`WildsBuff.exe` FileVersion 2.4.0.0），归档包 `dist/野蛮人BUFF-2.4.0.zip`。2.4.0 的真实对局验收记录见 `work/06_recon/release-2.4.0-validation.md`，本轮打包与完整性证据见 `work/06_recon/release-2.4.0-package.md`。2.3.0 及更早的归档包（`dist/野蛮人BUFF-2.3.0.zip`、`dist/野蛮人BUFF-2.2.0-800x600-verified.zip`、`work/06_recon/fixed-window-package-integrity.json`）保留为历史。
-- **打包坑**：`build.bat` 用 Windows PowerShell 5.1 执行 `build.ps1`。脚本无 BOM 时 5.1 按 GBK 解码，`'dist\野蛮人BUFF'` 会变成乱码目录 `dist\閲庤洰浜築UFF`，正常 dist 完全不动、版本号看着像没升。`build.ps1` 必须保持 UTF-8 **带 BOM**（首字节 `EF BB BF`）。
+- 当前版本 **2.4.0**：运行目录 `dist/KGrdzz/`（`KGrdzz.exe` FileVersion 2.4.0.0），归档包 `dist/KGrdzz-2.4.0.zip`。2.4.0 的真实对局验收记录见 `work/06_recon/release-2.4.0-validation.md`，本轮打包与完整性证据见 `work/06_recon/release-2.4.0-package.md`。2.3.0 及更早的归档包（`dist/KGrdzz-2.3.0.zip`、`dist/KGrdzz-2.2.0-800x600-verified.zip`、`work/06_recon/fixed-window-package-integrity.json`）保留为历史。
+- **打包坑**：`build.bat` 用 Windows PowerShell 5.1 执行 `build.ps1`。脚本无 BOM 时 5.1 按 GBK 解码，`'dist\KGrdzz'` 会变成乱码目录 `dist\閲庤洰浜築UFF`，正常 dist 完全不动、版本号看着像没升。`build.ps1` 必须保持 UTF-8 **带 BOM**（首字节 `EF BB BF`）。
 - 最近缩放验证见 `work/06_recon/ui-scale-fixed-window.md`；人物无敌（含原生复活保护免伤/免控）及其研究已由用户取消，不再作为进行中目标或待验收事项，也未作为已验证开关交付。
 
 ---
@@ -60,7 +60,7 @@
 
 补充：`无限选BUFF` 作为开关 `endless_pick` 交付（卡池顶到最高档后每选一手自动回退再出卡，每局上限 40 手，`app/GameMemory.cs:145`、`:1115-1174`）；本局宿主机日志里可见卡池被反复压回第 9 档补满分数。
 
-验收踩过的坑（下次直接照做）：对局结束后 `state` 仍是 2，但钩子入口一次都没被调用，`additem` 会报「对局逻辑处于暂停状态（入口一次都没被调用）」——这是结算页，不是失焦；从 dist 运行时自检日志落在 `dist\野蛮人BUFF\work\04_logs\selftest.log` 且每次重写，验收完要立刻复制归档；`Start-Process` 起宿主会因环境变量字典冲突失败，用 `cmd /c 'start "" "...WildsBuff.exe"'`；客户端窗口不要 MoveWindow 改尺寸，点击前先截图定位并给焦点。
+验收踩过的坑（下次直接照做）：对局结束后 `state` 仍是 2，但钩子入口一次都没被调用，`additem` 会报「对局逻辑处于暂停状态（入口一次都没被调用）」——这是结算页，不是失焦；从 dist 运行时自检日志落在 `dist\KGrdzz\work\04_logs\selftest.log` 且每次重写，验收完要立刻复制归档；`Start-Process` 起宿主会因环境变量字典冲突失败，用 `cmd /c 'start "" "...KGrdzz.exe"'`；客户端窗口不要 MoveWindow 改尺寸，点击前先截图定位并给焦点。
 
 自检靠 `work/04_logs/host.log`（宿主把每个动作和失败原因都写进去，中文，带时间戳）。典型失败行：
 
@@ -126,18 +126,18 @@ CODE_PATCH = {
 ```bat
 :: 从项目根目录执行；一键构建并同步便携目录
 build.bat
-dist\野蛮人BUFF\WildsBuff.exe
+dist\KGrdzz\KGrdzz.exe
 
 :: 开发时分步构建，直接运行编译输出
 npm.cmd --prefix webapp install
 npm.cmd --prefix webapp run build
-dotnet build app\WildsBuff.csproj -c Release
-app\bin\Release\net9.0-windows\WildsBuff.exe
+dotnet build app\KGrdzz.csproj -c Release
+app\bin\Release\net9.0-windows\KGrdzz.exe
 ```
 
 `dotnet build`仅更新编译目录；如运行`dist`下的宿主，使用`build.bat`完成同步，或明确复制完整新产物后再启动。
 
-> **`build.ps1` 必须保持 UTF-8 带 BOM。** `build.bat` 调的是 Windows PowerShell 5.1，5.1 对无 BOM 脚本按 GBK 解码，脚本里的 `'dist\野蛮人BUFF'` 会变成乱码目录 `dist\閲庤洰浜築UFF`，robocopy 全部落到那边，`dist\野蛮人BUFF` 看着像“没更新”（exe 版本号停在旧值）。判断方法：构建日志最后一行显示的同步路径是否可读中文。修复：把 `build.ps1` 存成 UTF-8 with BOM（首字节 `EF BB BF`）。
+> **`build.ps1` 必须保持 UTF-8 带 BOM。** `build.bat` 调的是 Windows PowerShell 5.1，5.1 对无 BOM 脚本按 GBK 解码，脚本里的 `'dist\KGrdzz'` 会变成乱码目录 `dist\閲庤洰浜築UFF`，robocopy 全部落到那边，`dist\KGrdzz` 看着像“没更新”（exe 版本号停在旧值）。判断方法：构建日志最后一行显示的同步路径是否可读中文。修复：把 `build.ps1` 存成 UTF-8 with BOM（首字节 `EF BB BF`）。
 
 ### 改动的生效条件（重要）
 
@@ -172,7 +172,7 @@ app\bin\Release\net9.0-windows\WildsBuff.exe
 │   ├─ pages/ToolsPage.vue     作弊数值面板（功能主体）
 │   └─ pages/SettingsPage.vue  设置
 ├─ web/                 前端构建产物（gitignore）
-├─ dist/野蛮人BUFF/      便携版成品（gitignore）：exe + WebView2 三件套 + web/ + icons/ + work/buff_catalog.csv
+├─ dist/KGrdzz/      便携版成品（gitignore）：exe + WebView2 三件套 + web/ + icons/ + work/buff_catalog.csv
 ├─ docs/                设计文档，见下表
 ├─ tools/               逆向辅助脚本（配置表提取、内存扫描、弹窗补丁）
 ├─ work/                运行数据与研究产物（含运行/构建依赖，不可整体清空）
@@ -270,7 +270,7 @@ app\bin\Release\net9.0-windows\WildsBuff.exe
 1. **五项验收已完成**（2026-11-26 18:40，见第三节表格与 `work/06_recon/release-2.4.0-validation.md`）：吸人八方向/指定方向/距离、道具无间隔、14 种自定义道具与种类切换、昵称与角色、设置页版本与说明都已在真实对局/运行宿主里过一遍。下一步不必再重复，直接做下面的整理。
 2. **核对现在的 `git diff`** — 工作区有 60 个文件改动未提交（README、HANDOFF、Program.cs、GameMemory*.cs、Bridge.cs、多个 vue、work/06_recon 研究记录），先确认这些改动是不是想要的最终形态，再决定提交还是回滚；`dist/`、`web/` 是构建产物，不进仓库
 3. **补图标** — `icons/` 只覆盖了部分技能，未覆盖的显示首字徽章
-4. **`work/` 瘦身** — 可按需归档提取资源、截图和一次性脚本；保留运行期依赖 `work/buff_catalog.csv` 与构建期依赖 `work/06_recon/player_model_names.json`（后者以 `EmbeddedResource` 编进程序集，`LogicalName=WildsBuff.PlayerModelNames.json`，缺了会编译失败），不要整体清空。正在进行的调查证据也须保留至验收完成。
+4. **`work/` 瘦身** — 可按需归档提取资源、截图和一次性脚本；保留运行期依赖 `work/buff_catalog.csv` 与构建期依赖 `work/06_recon/player_model_names.json`（后者以 `EmbeddedResource` 编进程序集，`LogicalName=KGrdzz.PlayerModelNames.json`，缺了会编译失败），不要整体清空。正在进行的调查证据也须保留至验收完成。
 5. **自动重连** — 游戏点「开始游戏」会自杀重启进程（PID 变），宿主攥着旧 PID 不会主动重连，得手动点「未连接」或重开宿主。修法：`Bridge.CollectState()` 里发现 `_game.Connected == false` 且 `_game.Pid != 0` 时清掉 pid 并重新 `Connect()`
 
 ---
@@ -317,7 +317,7 @@ WebView2 从控制器创建到首帧要 2~4 秒（冷启动更久），这段时
 
 ### 12.4 启动顺带做的两件事
 
-- WebView2 数据目录从 `%TEMP%\wilds_buff_wv2` 挪到 `%LOCALAPPDATA%\WildsBuff\wv2`（临时目录会被清理工具扫，profile 一重建就多等好几秒）
+- WebView2 数据目录从 `%TEMP%\wilds_buff_wv2` 挪到 `%LOCALAPPDATA%\KGrdzz\wv2`（临时目录会被清理工具扫，profile 一重建就多等好几秒）
 - 关掉组件更新、后台联网、扩展、崩溃上报、首跑引导等一堆 Chromium 启动项，控制器就绪从 5s 降到 1~2s
 
 ### 12.5 验证数据（`tools/probe_startup.py`，30ms 一帧抓屏）
@@ -357,12 +357,12 @@ WebView2 从控制器创建到首帧要 2~4 秒（冷启动更久），这段时
 
 | 位置 | 文件 | 谁用 |
 |---|---|---|
-| exe 文件图标 | `assets/app.ico`（csproj `ApplicationIcon`） | 资源管理器里的 `WildsBuff.exe`，**改完必须重新 `dotnet build`** |
+| exe 文件图标 | `assets/app.ico`（csproj `ApplicationIcon`） | 资源管理器里的 `KGrdzz.exe`，**改完必须重新 `dotnet build`** |
 | 任务栏 / Alt+Tab | `app.ico` → `Program.cs:216` `Icon = new Icon(icoPath, 32, 32)` | 进程主窗口图标 |
 | 启动层 | `logo.png`（256²）→ `Program.cs:256` 读入，`DrawImage` 绘制 | WebView2 起来前的自绘启动画面 |
 | 标题栏 | `webapp/src/assets/logo.svg` | `App.vue` 的 `.tb-logo`，36px |
 | 网页兜底 | `webapp/public/logo.png`、`webapp/src/assets/logo.png` | 构建后落到 `web/logo.png` |
-| 分发 | `dist/野蛮人BUFF/{app.ico, logo.png, web/logo.png}` | 便携版成品 |
+| 分发 | `dist/KGrdzz/{app.ico, logo.png, web/logo.png}` | 便携版成品 |
 
 `logo.svg` 不是矢量重绘，是 240² PNG 的 base64 内联（`<image href="data:image/png;base64,…">`）。这样它和 `logo.png` 永远一致，不会出现"矢量版和位图版长得不一样"。
 

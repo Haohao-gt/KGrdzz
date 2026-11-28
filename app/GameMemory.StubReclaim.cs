@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     internal sealed partial class GameMemory
     {

@@ -1,0 +1,146 @@
+{
+  "1": {
+    "camps": 1,
+    "file": "battlegrounds",
+    "hasAI": false,
+    "name": "经典战场",
+    "perTeam": 1,
+    "total": 15
+  },
+  "10": {
+    "camps": 1,
+    "file": "jilao",
+    "hasAI": false,
+    "name": "极乐",
+    "perTeam": 2,
+    "total": 6
+  },
+  "11": {
+    "camps": 1,
+    "file": "bloodwar",
+    "hasAI": true,
+    "name": "血战",
+    "perTeam": 3,
+    "total": 6
+  },
+  "12": {
+    "camps": 1,
+    "file": "teamduel",
+    "hasAI": false,
+    "name": "团队决斗",
+    "perTeam": 1,
+    "total": 2
+  },
+  "13": {
+    "camps": 1,
+    "file": "killer",
+    "hasAI": false,
+    "name": "杀手",
+    "perTeam": 1,
+    "total": 3
+  },
+  "14": {
+    "camps": 1,
+    "file": "onedevil",
+    "hasAI": false,
+    "name": "单恶魔",
+    "perTeam": 1,
+    "total": 3
+  },
+  "15": {
+    "camps": 1,
+    "file": "teamdueldp",
+    "hasAI": false,
+    "name": "双人决斗",
+    "perTeam": 2,
+    "total": 4
+  },
+  "16": {
+    "camps": 1,
+    "file": "triplefight",
+    "hasAI": false,
+    "name": "三方混战",
+    "perTeam": 1,
+    "total": 3
+  },
+  "2": {
+    "camps": 1,
+    "file": "battlegroundsdp",
+    "hasAI": false,
+    "name": "双人战场",
+    "perTeam": 2,
+    "total": 16
+  },
+  "3": {
+    "camps": 1,
+    "file": "chaosbrawl",
+    "hasAI": true,
+    "name": "极大乱斗",
+    "perTeam": 3,
+    "total": 9
+  },
+  "4": {
+    "camps": 1,
+    "file": "chaosbrawl",
+    "hasAI": true,
+    "name": "极大乱斗",
+    "perTeam": 3,
+    "total": 9
+  },
+  "5": {
+    "camps": 1,
+    "file": "chaosbrawl",
+    "hasAI": true,
+    "name": "极大乱斗",
+    "perTeam": 3,
+    "total": 9
+  },
+  "56": {
+    "camps": 1,
+    "file": "chaosbrawl_0",
+    "hasAI": true,
+    "name": "极大乱斗·变体0",
+    "perTeam": 3,
+    "total": 9
+  },
+  "57": {
+    "camps": 1,
+    "file": "chaosbrawl_1",
+    "hasAI": true,
+    "name": "极大乱斗·变体1",
+    "perTeam": 3,
+    "total": 9
+  },
+  "6": {
+    "camps": 1,
+    "file": "chaosbrawl",
+    "hasAI": true,
+    "name": "极大乱斗",
+    "perTeam": 3,
+    "total": 9
+  },
+  "7": {
+    "camps": 1,
+    "file": "teamduel",
+    "hasAI": false,
+    "name": "团队决斗",
+    "perTeam": 1,
+    "total": 2
+  },
+  "8": {
+    "camps": 1,
+    "file": "snake",
+    "hasAI": false,
+    "name": "贪吃蛇",
+    "perTeam": 1,
+    "total": 2
+  },
+  "9": {
+    "camps": 1,
+    "file": "newplayer",
+    "hasAI": false,
+    "name": "新手场",
+    "perTeam": 1,
+    "total": 9
+  }
+}

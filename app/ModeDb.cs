@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     /// <summary>
     /// 对局类型字典：MatchType(=BattleManager+0x50) → 模式名 / 总人数 / 每队人数 / 是否允许 AI。

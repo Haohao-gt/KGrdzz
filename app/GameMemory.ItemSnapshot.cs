@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Runtime.InteropServices;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     internal sealed partial class GameMemory
     {

@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.WinForms;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     public class Host : Form
     {
@@ -37,6 +37,12 @@ namespace WildsBuff
         WebView2 web;
         bool pinned = false;
         float zoom = 1f;
+
+        /// <summary>
+        /// 官方签名校验通过才为 true。false（开发构建 / 自编译 / 删了签名清单）时，
+        /// 页面会从宿主这边注入一条去不掉的水印，提醒使用者这不是官方发布版。
+        /// </summary>
+        internal static bool OfficialBuild = true;
 
         // 界面底色（= style.css 的 --bg）。窗体、WebView2 底板、页面三者同色，
         // 启动/关闭过程里就不会出现蓝→白→深色的跳色。
@@ -499,9 +505,25 @@ namespace WildsBuff
                 Log("init start dpi=" + DeviceDpi);
                 // 数据目录放到 LocalAppData：临时目录会被清理工具扫掉，
                 // profile 一重建，Chromium 冷启动就要多花好几秒。
-                string data = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "WildsBuff", "wv2");
+                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string data = Path.Combine(local, "KGrdzz", "wv2");
+                // 老版本（还叫 WildsBuff 的时候）把 BUFF 方案和设置存在旧目录里，
+                // 首次跑到新名字就把整个 profile 搬过来，别让用户的方案白丢。
+                string legacy = Path.Combine(local, "WildsBuff", "wv2");
+                if (!Directory.Exists(data) && Directory.Exists(legacy))
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(data));
+                        Directory.Move(legacy, data);
+                        Log("已把旧配置目录迁移到 " + data);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log("配置目录迁移失败，继续用旧目录：" + ex.Message);
+                        data = legacy;
+                    }
+                }
                 try { Directory.CreateDirectory(data); } catch { }
 
                 // 只留渲染要用的东西：组件更新、后台联网、扩展、崩溃上报、
@@ -531,6 +553,12 @@ namespace WildsBuff
                     navDone = true;
                     Log("nav done ok=" + ev.IsSuccess + " status=" + ev.WebErrorStatus);
                     if (!ev.IsSuccess) return;
+                    // 非官方构建：从宿主注入水印，页面里没有对应 DOM，改前端也删不掉
+                    if (!OfficialBuild)
+                    {
+                        try { await web.CoreWebView2.ExecuteScriptAsync(Guard.WatermarkScript()); }
+                        catch { }
+                    }
                     try
                     {
                         string info = await web.CoreWebView2.ExecuteScriptAsync(
@@ -612,6 +640,33 @@ namespace WildsBuff
                 if (float.TryParse(cmd.Substring(5), System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out float requestedZoom))
                     SetZoom(requestedZoom);
+                return;
+            }
+            // clip:文本 → 写系统剪贴板（设置页复制 QQ / 群号，不依赖 navigator.clipboard）
+            if (cmd.StartsWith("clip:", StringComparison.Ordinal))
+            {
+                try
+                {
+                    string text = cmd.Substring(5);
+                    if (text.Length > 0) Clipboard.SetText(text);
+                }
+                catch (Exception cex) { Log("clip EX " + cex.Message); }
+                return;
+            }
+            // open:URL → 用默认浏览器打开。只放行加群链接所在主机，别的 URL 一律不执行
+            if (cmd.StartsWith("open:", StringComparison.Ordinal))
+            {
+                try
+                {
+                    string url = cmd.Substring(5);
+                    Uri u;
+                    if (Uri.TryCreate(url, UriKind.Absolute, out u) &&
+                        u.Scheme == Uri.UriSchemeHttps &&
+                        (u.Host.Equals("qm.qq.com", StringComparison.OrdinalIgnoreCase) ||
+                         u.Host.Equals("jq.qq.com", StringComparison.OrdinalIgnoreCase)))
+                        Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+                }
+                catch (Exception oex) { Log("open EX " + oex.Message); }
                 return;
             }
             switch (cmd)
@@ -709,6 +764,68 @@ namespace WildsBuff
             return AppDomain.CurrentDomain.BaseDirectory;
         }
 
+        /// <summary>
+        /// 运行期数据文件：优先 data\（新分发布局，随仓库提交），退回 work\（老便携包与开发目录）。
+        /// 都找不到时返回 data\ 下的标准路径，报错信息里露出的就是该放哪儿。
+        /// </summary>
+        static string DataFile(string name)
+        {
+            string a = Path.Combine(RootDir, "data", name);
+            if (File.Exists(a)) return a;
+            string b = Path.Combine(RootDir, "work", name);
+            if (File.Exists(b)) return b;
+            string c = Path.Combine(RootDir, "work", "data", name);
+            if (File.Exists(c)) return c;
+            return a;
+        }
+
+        /// <summary>
+        /// 便携包自检：缺界面资源或 WebView2 运行时，就给一句人话，而不是让用户对着白窗口猜。
+        /// 返回 false = 环境不满足（已经提示过），调用方直接退出。
+        /// </summary>
+        static bool Preflight()
+        {
+            try
+            {
+                if (!File.Exists(Path.Combine(RootDir, "web", "index.html")))
+                {
+                    MessageBox.Show(
+                        "没有找到界面资源 web\\index.html。\n\n"
+                        + "请把整个文件夹一起解压后再运行 KGrdzz.exe，不要把 exe 单独拷出来。\n\n"
+                        + "当前目录：" + RootDir,
+                        "KGrdzz · 文件不完整", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return false;
+                }
+            }
+            catch { }
+
+            try
+            {
+                string ver = Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString();
+                if (!string.IsNullOrEmpty(ver)) return true;
+            }
+            catch (Exception ex)
+            {
+                GameMemory.Instance.Log("WebView2 运行时检测失败：" + ex.Message);
+            }
+
+            DialogResult r = MessageBox.Show(
+                "系统里没有找到 WebView2 运行时，界面无法显示。\n\n"
+                + "点「确定」用浏览器打开微软官方下载页，安装 Evergreen Runtime 后重新启动本工具。\n"
+                + "（Windows 11 与较新的 Windows 10 一般已自带，无需安装。）",
+                "KGrdzz · 缺少 WebView2", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
+            if (r == DialogResult.OK)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/")
+                    { UseShellExecute = true });
+                }
+                catch { }
+            }
+            return false;
+        }
+
         [STAThread]
         public static void Main(string[] args)
         {
@@ -724,11 +841,49 @@ namespace WildsBuff
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
+            // 便携分发第一道门：资源缺了、WebView2 没装，都在这里拦住
+            if (!Preflight()) return;
+
+            // 第二道门：这份文件还是不是官方发布的那一份（签名清单 + 反调试）
+            bool devMode = Environment.GetEnvironmentVariable("KGRDZZ_DEV") == "1";
+            if (!devMode)
+            {
+                string guardDetail;
+                BuildKind kind = Guard.Inspect(RootDir, out guardDetail);
+                GameMemory.Instance.Log("guard=" + kind + "  " + guardDetail);
+                if (kind == BuildKind.Tampered)
+                {
+                    MessageBox.Show(
+                        "程序文件被修改过：" + guardDetail + "\n\n"
+                        + "这类改动可能被塞了后门。请删掉整个文件夹，从官方渠道重新下载。\n\n"
+                        + Guard.Channel,
+                        "KGrdzz · 文件校验失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+                OfficialBuild = kind == BuildKind.Official;
+
+                string tool;
+                if (Guard.ReverseToolPresent(out tool))
+                {
+                    GameMemory.Instance.Log("guard=反调试命中 " + tool);
+                    MessageBox.Show(
+                        "检测到调试 / 逆向工具在运行：" + tool + "\n\n"
+                        + "为了防改动，本工具在此环境下不启动。关掉相关工具后再打开即可。\n\n"
+                        + Guard.Channel,
+                        "KGrdzz · 已停止", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+            else
+            {
+                GameMemory.Instance.Log("guard=开发模式（KGRDZZ_DEV=1），跳过校验");
+            }
+
             // 技能表在这里读好：页面一挂上去就会要 /api/skills，
             // 这时已经就绪，不用等第一帧回包再去摸磁盘。
             try
             {
-                SkillDb.Load(Path.Combine(RootDir, "work", "buff_catalog.csv"), Path.Combine(RootDir, "icons"));
+                SkillDb.Load(DataFile("buff_catalog.csv"), Path.Combine(RootDir, "icons"));
             }
             catch (Exception ex)
             {
@@ -738,7 +893,7 @@ namespace WildsBuff
             // 对局类型字典（MatchType → 模式名/人数/是否允许 AI），查不到不影响旧的人机判断。
             try
             {
-                ModeDb.Load(Path.Combine(RootDir, "work", "data", "modes.json"));
+                ModeDb.Load(DataFile("modes.json"));
             }
             catch (Exception ex)
             {

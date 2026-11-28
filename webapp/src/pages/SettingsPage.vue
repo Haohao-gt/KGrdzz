@@ -2,7 +2,24 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import rewardUrl from '../assets/reward.jpg'
 import { version } from '../../package.json'
-import { post } from '../store'
+import { post, showToast } from '../store'
+
+/* ── 联系方式 ──
+   QQ 与群号点一下复制：走宿主的 clip: 命令直接写系统剪贴板，
+   比 navigator.clipboard 稳（WebView2 虚拟主机下权限提示会挡一次）。
+   加群链接交给宿主的 open: 命令用默认浏览器打开，宿主侧只放行 qm.qq.com / jq.qq.com。 */
+const AUTHOR_QQ = '2937875788'
+const GROUP_NO = '982584509'
+const GROUP_URL = 'https://qm.qq.com/q/owlH2aQEUg'
+
+function copy(text, label) {
+  post('clip:' + text)
+  showToast('已复制' + label + '：' + text, 'ok')
+}
+
+function openGroup() {
+  post('open:' + GROUP_URL)
+}
 
 const scaleKey = 'wilds.ui.scale'
 function readScale() {
@@ -94,8 +111,30 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <span class="au-name">郝郝</span>
           <span class="tag acc">v{{ version }}</span>
         </div>
-        <p class="au-tip">感觉好用的话，打赏几块钱吧。</p>
-        <p class="au-sub">点左侧赞赏码可放大，Esc 关闭。</p>
+        <p class="au-free">
+          <Icon name="check" :size="10" :w="2.2" />
+          <span>完全免费，请勿倒卖</span>
+        </p>
+        <p class="au-sub">打赏随意 · 点二维码可放大</p>
+      </div>
+
+      <span class="au-sep"></span>
+
+      <div class="ct">
+        <button type="button" class="ct-row" title="点击复制作者 QQ" @click="copy(AUTHOR_QQ, '作者 QQ')">
+          <span class="ct-k">作者QQ</span>
+          <span class="ct-v">{{ AUTHOR_QQ }}</span>
+          <span class="ct-do">复制</span>
+        </button>
+        <button type="button" class="ct-row" title="点击复制群号" @click="copy(GROUP_NO, '群号')">
+          <span class="ct-k">交流群</span>
+          <span class="ct-v">{{ GROUP_NO }}</span>
+          <span class="ct-do">复制</span>
+        </button>
+        <button type="button" class="ct-join" :title="GROUP_URL" @click="openGroup">
+          <span>点击加入群聊「阴暗的小屋」</span>
+          <Icon name="chev" :size="10" :w="2" class="ct-arrow" />
+        </button>
       </div>
     </div>
 
@@ -182,7 +221,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 /* ── 作者条 ── */
 .author {
   display: flex;
-  height: 76px;
+  height: 88px;
   flex: none;
   flex-direction: row;
   align-items: center;
@@ -276,16 +315,130 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   letter-spacing: 0.02em;
 }
 
-.au-tip {
+/* 免费声明：比正文高一档亮度 + 蓝色钩子，第一眼就能看到，但不做成横幅抢焦点 */
+.au-free {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin: 0;
-  color: var(--t2);
+  color: var(--acc);
   font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .au-sub {
   margin: 0;
   color: var(--t3);
   font-size: var(--fs-xs);
+}
+
+/* 竖向分隔：把「作者」和「联系方式」两组信息在视觉上切开。
+   两端渐隐，不做成一根通到底的硬线，跟窗口里其它分隔条一个性格。 */
+.au-sep {
+  width: 1px;
+  align-self: stretch;
+  flex: none;
+  margin: 18px 0;
+  background: linear-gradient(180deg, rgba(78, 143, 208, 0), rgba(78, 143, 208, 0.26) 20%, rgba(78, 143, 208, 0.26) 80%, rgba(78, 143, 208, 0));
+}
+
+/* ── 联系方式 ──
+   两行号码 + 一行加群按钮。号码行整行可点（复制），右侧「复制」只是提示，
+   不是独立热区，所以 hover 范围更大、也不会出现点到空隙没反应的情况。 */
+.ct {
+  display: flex;
+  width: 252px;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ct-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--r-sm);
+  background: var(--input);
+  color: inherit;
+  font: inherit;
+  line-height: 1.55;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--d-btn) var(--e-out),
+    background var(--d-btn) var(--e-out);
+}
+
+.ct-row:hover {
+  border-color: var(--acc-line);
+  background: var(--s3);
+}
+
+.ct-k {
+  flex: none;
+  color: var(--t3);
+  font-size: var(--fs-xs);
+}
+
+.ct-v {
+  flex: 1;
+  color: var(--t1);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+  user-select: text;
+}
+
+.ct-do {
+  flex: none;
+  color: var(--acc);
+  font-size: var(--fs-xs);
+  opacity: 0.88;
+  transition: opacity var(--d-btn) var(--e-out);
+}
+
+.ct-row:hover .ct-do,
+.ct-row:focus-visible .ct-do {
+  opacity: 1;
+}
+
+.ct-row:focus-visible,
+.ct-join:focus-visible {
+  outline: 2px solid var(--acc-line);
+  outline-offset: 2px;
+}
+
+.ct-join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border: 1px solid var(--acc-line);
+  border-radius: var(--r-sm);
+  background: linear-gradient(180deg, rgba(78, 143, 208, 0.17), rgba(78, 143, 208, 0.06));
+  color: var(--t1);
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  cursor: pointer;
+  transition:
+    border-color var(--d-btn) var(--e-out),
+    background var(--d-btn) var(--e-out);
+}
+
+.ct-join:hover {
+  border-color: var(--acc-hi);
+  background: linear-gradient(180deg, rgba(78, 143, 208, 0.27), rgba(78, 143, 208, 0.11));
+}
+
+/* 复用 chev（向下）旋转成指向右，表示「会跳到外部」 */
+.ct-arrow {
+  flex: none;
+  transform: rotate(-90deg);
 }
 
 /* ── 界面缩放滑块 ──

@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     internal sealed partial class GameMemory
     {

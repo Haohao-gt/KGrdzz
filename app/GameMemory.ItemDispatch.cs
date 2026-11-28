@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     internal sealed partial class GameMemory
     {

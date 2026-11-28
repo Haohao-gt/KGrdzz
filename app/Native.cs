@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     /// <summary>
     /// Win32 直调层。全部走 P/Invoke，和 server.py 里 ctypes 的那一套一一对应，

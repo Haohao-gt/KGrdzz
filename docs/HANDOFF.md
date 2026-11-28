@@ -1,4 +1,4 @@
-# 交接文档 · 野蛮人BUFF（2026-11-27 09:50）
+# 交接文档 · KGrdzz（2026-11-27 09:50）
 
 > 给新会话看的。这一页是**当前真相**，看完即可接手。
 > 上一版（2.4.0 打包、五项验收）已归档到 `docs/HANDOFF-2026-11-26-archive.md`，历史细节去那里查，不要照它当现状。
@@ -19,13 +19,13 @@
 工具项目   G:\My\野蛮人大作战
 游戏安装   C:\Program Files\4399野蛮人大作战\Bin\Release.win32\Wilds.exe
 资源包     packages\final\pc\asset.vfs（180 MB，原版未改）
-开发产物   app\bin\Release\net9.0-windows\WildsBuff.exe
-便携产物   dist\野蛮人BUFF\          ← 已过期，见第 5 节
+开发产物   app\bin\Release\net9.0-windows\KGrdzz.exe
+便携产物   dist\KGrdzz\          ← 已过期，见第 5 节
 ```
 
 - 宿主是 C# WinForms + WebView2；前端 Vue 3.5 构建到 `web/`，由虚拟主机 `https://wilds.local` 从磁盘直读。
 - `Wilds.exe` **每次重启 PID 都变**；宿主攥着旧 PID 不会自动重连，要手动点「未连接」重新连。
-- 写这份文档时的进程状态：`WildsBuff` 跑在 `app\bin\Release\...`（不是 dist），`Wilds` 未运行 → 界面显示「未连接」。接手时先 `Get-Process Wilds,WildsBuff` 自己确认，别信这个快照。
+- 写这份文档时的进程状态：`KGrdzz` 跑在 `app\bin\Release\...`（不是 dist），`Wilds` 未运行 → 界面显示「未连接」。接手时先 `Get-Process Wilds,KGrdzz` 自己确认，别信这个快照。
 - 窗口固定 800×600 实际像素（`AutoScaleMode.None`）；缩放只改 WebView2 `ZoomFactor`（75%–150%）。
 
 ---
@@ -42,7 +42,7 @@
 | 负数战绩 | `GameMemory.cs:133-134` | `deaths` → `stat+0x88`、`assists` → `stat+0x8C`，改成 **i32**；`deaths` 可锁，`assists` 不锁。前端 `neg: true` 允许负数 |
 | select 钩子 | `app/GameMemory.SkillPick.cs`（新，23.8K） | 见 2.2 |
 | 遗留跳板认领 | `app/GameMemory.StubReclaim.cs`（新，12.8K） | 崩溃/断线后残留的自家 E8 跳板按页内魔数认领，认不出就不覆盖别人的补丁 |
-| 自检入口 | `app/Headless.cs` | `--selftest endless [--force 1\|2] [--on 1 --seconds N]`、`stub`、`switch --key ... --on ...`、`items`、`additem`、`read`、`pull`、`ring`、`item`、`stat`、`slots [--want N]`；日志 `work/04_logs/selftest.log`（从 dist 跑会落到 `dist\野蛮人BUFF\work\04_logs\`，每次重写，验收后立刻复制归档） |
+| 自检入口 | `app/Headless.cs` | `--selftest endless [--force 1\|2] [--on 1 --seconds N]`、`stub`、`switch --key ... --on ...`、`items`、`additem`、`read`、`pull`、`ring`、`item`、`stat`、`slots [--want N]`；日志 `work/04_logs/selftest.log`（从 dist 跑会落到 `dist\KGrdzz\work\04_logs\`，每次重写，验收后立刻复制归档） |
 
 ### 2.2 无限选BUFF = 出牌 + 落地，两条链路
 
@@ -85,7 +85,7 @@
 自检（不开口子也能验）：
 
 ```
-app\bin\Release\net9.0-windows\WildsBuff.exe --selftest slots --want 12
+app\bin\Release\net9.0-windows\KGrdzz.exe --selftest slots --want 12
 ```
 
 实测输出（游戏 PID 5156，`GameLogic` 基址 `0x6AAD0000`）：函数头 `55 8B EC 6A FF 68 F8 0A B9 6A` → 应用后 `B8 0C 00 00 00 C3 F8 0A B9 6A` → 还原后回到原样，`rc=0`，游戏未受影响。
@@ -124,14 +124,14 @@ app\bin\Release\net9.0-windows\WildsBuff.exe --selftest slots --want 12
 ## 4. 构建 / 运行
 
 ```bat
-:: 全量：前端 build → dotnet build → robocopy 到 dist\野蛮人BUFF
+:: 全量：前端 build → dotnet build → robocopy 到 dist\KGrdzz
 cd /d G:\My\野蛮人大作战
 build.bat
 
 :: 开发迭代（推荐，改前端不用等打包）
 npm.cmd --prefix webapp run build
-dotnet build app\WildsBuff.csproj -c Release
-app\bin\Release\net9.0-windows\WildsBuff.exe
+dotnet build app\KGrdzz.csproj -c Release
+app\bin\Release\net9.0-windows\KGrdzz.exe
 ```
 
 生效条件：
@@ -151,12 +151,12 @@ app\bin\Release\net9.0-windows\WildsBuff.exe
 | 产物 | 时间 | 含本轮改动？ |
 |---|---|---|
 | `web/index.html` | 11-27 09:39 | ✅ 最新 UI |
-| `app/bin/Release/.../WildsBuff.exe` | 11-26 23:26 | ✅ 含开关合并、SkillPick、等级/战绩 |
-| `dist/野蛮人BUFF/WildsBuff.exe` | 11-26 18:12 | ❌ 早于合并 |
-| `dist/野蛮人BUFF/web/` | 11-26 18:29 | ❌ 早于 UI 重做 |
-| `dist/野蛮人BUFF-2.4.0.zip` | 11-26 18:48 | ❌ 2.4.0 初版 |
+| `app/bin/Release/.../KGrdzz.exe` | 11-26 23:26 | ✅ 含开关合并、SkillPick、等级/战绩 |
+| `dist/KGrdzz/KGrdzz.exe` | 11-26 18:12 | ❌ 早于合并 |
+| `dist/KGrdzz/web/` | 11-26 18:29 | ❌ 早于 UI 重做 |
+| `dist/KGrdzz-2.4.0.zip` | 11-26 18:48 | ❌ 2.4.0 初版 |
 
-交付前必须 `build.bat` 重打包；版本已升 **2.4.1**（`app/WildsBuff.csproj` 的 `Version/AssemblyVersion/FileVersion` 三处）。
+交付前必须 `build.bat` 重打包；版本已升 **2.4.1**（`app/KGrdzz.csproj` 的 `Version/AssemblyVersion/FileVersion` 三处）。
 
 ---
 
@@ -214,7 +214,7 @@ skill_slots       GameLogic+0x47120 GetMaxSkillNum 入口，orig 55 8B EC 6A FF 
 
 ## 7. 坑（沿用 + 本轮新增）
 
-1. **先关宿主再 `dotnet build`**，否则 `WildsBuff.exe` 占用、`MSB3026` 复制重试直到失败。
+1. **先关宿主再 `dotnet build`**，否则 `KGrdzz.exe` 占用、`MSB3026` 复制重试直到失败。
 2. `build.ps1` 必须 UTF-8 **BOM**。
 3. 三页都是 `<style scoped>`；全局同名 class（`.nrow`）会互相覆盖。
 4. 不要用 Windows 原生 `<select>`：WebView2 里渲染成黑底黑字。
@@ -222,7 +222,7 @@ skill_slots       GameLogic+0x47120 GetMaxSkillNum 入口，orig 55 8B EC 6A FF 
 6. Tailwind 只有 `tailwind.config.js` 声明过的 token 才生成 class。
 7. 源码文件写 UTF-8 时注意别被 PowerShell `Get-Content` 的 GBK 默认读法误导（读代码用 read 工具，不要用 `Get-Content` 不带 `-Encoding UTF8`）。
 8. `state != 2` 时写操作无效；结算页 `state` 仍是 2 但钩子入口一次都不调，`additem` 会报「对局逻辑处于暂停状态」——那是结算页，不是失焦。
-9. 从 `dist` 跑自检时日志落在 `dist\野蛮人BUFF\work\04_logs\selftest.log` 且每次重写。
+9. 从 `dist` 跑自检时日志落在 `dist\KGrdzz\work\04_logs\selftest.log` 且每次重写。
 10. 别改客户端窗口尺寸（`MoveWindow`），点击前先截图定位并给焦点。
 11. 真人局会被服务端比对（技能 ID、结算数值、攻击距离历史被踢）；吸人/道具类改的是本地表现。
 
@@ -249,7 +249,7 @@ webapp/src/
   style.css                  设计 token + 全局控件
   pages/{ToolsPage,PlayersPage,BuffPage,SettingsPage}.vue
 web/                         前端构建产物（宿主直读）
-dist/野蛮人BUFF/             便携成品（当前过期）
+dist/KGrdzz/             便携成品（当前过期）
 work/02_scripts/             本轮调试脚本（slider_v2.py、players_input_style.py、merge_switches.py…）
 work/04_logs/host.log        宿主日志，排障第一现场
 docs/无限选BUFF与lua脚本站位对照.md   ← 本轮权威 RE 文档
@@ -282,7 +282,7 @@ docs/HANDOFF-2026-11-26-archive.md   上一版交接（2.4.0 验收、启动层�
 
 ## 11. 2026-11-27 10:55 追加（2.4.2）：提示气泡时长 + 13 档上限溯源 + 远程扩容
 
-- 版本：2.4.1 -> 2.4.2（`app/WildsBuff.csproj`、`webapp/package.json`）；`web/` 已重建（`assets/index-CbnGbav0.js`）。
+- 版本：2.4.1 -> 2.4.2（`app/KGrdzz.csproj`、`webapp/package.json`）；`web/` 已重建（`assets/index-CbnGbav0.js`）。
 - **提示气泡**：`webapp/src/store.js:54-86` 重写，默认 6000ms、错误 8000ms、文案每 12 字再加 1s；新增 `toastHold/toastRelease/toastDismiss`，`webapp/src/App.vue:141-155` 悬停不消失、移开续期、点一下立即关。宿主重启后生效。
 - **13 档的来历**：开局建表（RVA 0x25300）按 `GetMaxSkillNum()` 循环 push 配置行，本图只有 11 行；MSVC `std::vector` 1.5 倍扩容序列 1->2->3->4->6->9->13，所以容量正好 13。**13 是 vector 容量，不是规则上限**；`V_I_Value_MaxSkillsCap` 在 gameopenconfig 里只有 4/9，也没有 13。
 - **突破 13（本次新增）**：远程调用游戏自己的 `std::vector<int>::push_back`（GameLogic RVA 0x118F0，thiscall）。
@@ -291,7 +291,7 @@ docs/HANDOFF-2026-11-26-archive.md   上一版交接（2.4.0 验收、启动层�
   - 自检：`--selftest slotstub [--want N]` 打印 stub 字节不执行；`--selftest slotpush --want N` 造空 vector 追加并回读 count/cap/值。
   - 离线核对：`work/02_scripts/pushstub_check.py`（capstone 反汇编同一套字节，确认 call/jnz 目标与栈平衡）。
 - **事故（已修）**：10:45 第一次跑 slotpush，stub 尾部多写了 `pop edi/esi/ebp`（入口没压），`ret` 弹到垃圾地址，`Wilds.exe`(PID 5156) 直接退出，宿主随之退出。修法：结尾只留 `31 C0 C3`，字节已反汇编核对。
-- **待验**（游戏重开后按序）：`WildsBuff.exe --selftest slotpush --want 5` -> 通过再 `--selftest slots --want 20` -> 局内「功能1 数值修改 技能槽位」填 20。
+- **待验**（游戏重开后按序）：`KGrdzz.exe --selftest slotpush --want 5` -> 通过再 `--selftest slots --want 20` -> 局内「功能1 数值修改 技能槽位」填 20。
 
 ---
 
@@ -318,7 +318,7 @@ docs/HANDOFF-2026-11-26-archive.md   上一版交接（2.4.0 验收、启动层�
 - **`state+4` 才是死活判据**，不是 HP。`Entity::getIsAlive`（GameLogic RVA 0xBFE0）只看 `state+4`：`0=活`，非 0=`死`；`state` 指针在 `Entity+0xF8`。HP 单独为 0 不算死。
 - 实现（`app/GameMemory.cs`）：`SetPlayerMode` 新增 `mode="revive"`，`PlayerOp` 新增 `ReviveOn/ReviveError`，`PlayerTick` 新增分支：`alive==false` 时依次写 `state+4=0`、`HP=HPMax`、`state+8=0`、`ent+0x444=0`。
 - 前端（`webapp/src/pages/PlayersPage.vue`）：批量区新增「立即复活」按钮（`toggleMode('revive')`，与「死亡保持」同排），行内新增 `t-revive`「速活/异常」标签。
-- 自检命令：`WildsBuff.exe --selftest pmode --mode revive --on 1 --keys 233`（`--mode` 支持 revive/kill/hp/hpmax/pull，`--keys` 逗号分隔，空则取全部非本人）。
+- 自检命令：`KGrdzz.exe --selftest pmode --mode revive --on 1 --keys 233`（`--mode` 支持 revive/kill/hp/hpmax/pull，`--keys` 逗号分隔，空则取全部非本人）。
 - **实测记录（2026-11-27 21:05，PID 6844，英雄 `0x22DFFF18`）**：开启前 `hp=0/274`、`state+4=1`、`state+8=-8107`、`auto[0x444]=955`；开启后 3 秒内变成 `hp=274/274`、`state+4=0`、`state+8=0`、`auto=0`；**停写 5 秒后仍保持活着**，说明游戏不会重新判死，不需要持续写。
 - 与「死亡保持」的关系：两者走同一套判据的相反方向。死亡保持写 `state+8=-1` + `ent+0x444=-1` 并触发真实死亡回调（不伪造 `state+4`）；立即复活直接伪造 `state+4=0`，因为复活不需要服务器确认（人机局）。
 

@@ -5,16 +5,16 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     /// <summary>
     /// 无界面自检：把宿主真在用的 GameMemory 代码路径直接跑一遍，
     /// 结果写 work/04_logs/selftest.log（GUI 子系统进程控制台不可靠）。
     /// 用法：
-    ///   WildsBuff.exe --selftest read
-    ///   WildsBuff.exe --selftest pull --dir 6 --dist 40 --seconds 3
-    ///   WildsBuff.exe --selftest item
-    ///   WildsBuff.exe --selftest additem --skill 1234 --amount 1
+    ///   KGrdzz.exe --selftest read
+    ///   KGrdzz.exe --selftest pull --dir 6 --dist 40 --seconds 3
+    ///   KGrdzz.exe --selftest item
+    ///   KGrdzz.exe --selftest additem --skill 1234 --amount 1
     /// </summary>
     static class Headless
     {
@@ -41,6 +41,18 @@ namespace WildsBuff
             var opt = Parse(args, 2);
 
             Say("=== 自检 " + sub + " ===");
+
+            // 发布包验签：不碰游戏，只看这份文件是不是官方签的那一份（打包脚本会跑这个）
+            if (sub == "guard")
+            {
+                string guardDetail;
+                BuildKind kind = Guard.Inspect(root, out guardDetail);
+                Say("kind=" + kind + "  detail=" + guardDetail);
+                string tool;
+                Say(Guard.ReverseToolPresent(out tool) ? "反调试命中：" + tool : "反调试：无异常");
+                return kind == BuildKind.Official ? 0 : 3;
+            }
+
             GameMemory gm = GameMemory.Instance;
             gm.RootDir = root;
 

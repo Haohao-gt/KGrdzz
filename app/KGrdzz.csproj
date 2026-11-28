@@ -5,11 +5,14 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <AssemblyName>WildsBuff</AssemblyName>
-    <Version>2.4.3</Version>
-    <AssemblyVersion>2.4.3.0</AssemblyVersion>
-    <FileVersion>2.4.3.0</FileVersion>
-    <RootNamespace>WildsBuff</RootNamespace>
+    <AssemblyName>KGrdzz</AssemblyName>
+    <Version>2.5.0</Version>
+    <AssemblyVersion>2.5.0.0</AssemblyVersion>
+    <FileVersion>2.5.0.0</FileVersion>
+    <InformationalVersion>2.5.0</InformationalVersion>
+    <Product>KGrdzz</Product>
+    <Company>阴暗的小屋</Company>
+    <RootNamespace>KGrdzz</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../assets/app.ico</ApplicationIcon>
@@ -26,7 +29,8 @@
     <None Include="lib/WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" Link="WebView2Loader.dll" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../work/06_recon/player_model_names.json" LogicalName="WildsBuff.PlayerModelNames.json" />
+    <EmbeddedResource Include="../data/player_model_names.json" LogicalName="KGrdzz.PlayerModelNames.json" />
+    <EmbeddedResource Include="guard.pub.txt" LogicalName="KGrdzz.guard.pub.txt" />
   </ItemGroup>
   <ItemGroup>
     <None Include="../assets/app.ico" CopyToOutputDirectory="PreserveNewest" Link="app.ico" />

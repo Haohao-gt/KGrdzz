@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     internal sealed class CheatDef
     {
@@ -162,6 +162,9 @@ namespace WildsBuff
             new CheatDef { Key = "item",   Label = "道具数",   Off = 0x1DC, Base = "ent",  Typ = "u32", Lockable = false, Init = 50 },
             new CheatDef { Key = "speed",  Label = "移速",     Off = 0x26C, Base = "ent",  Typ = "u32", Lockable = true,  Init = 450 },
             new CheatDef { Key = "size",   Label = "人物大小", Off = 0x0A0, Base = "ent",  Typ = "u32", Lockable = false, Init = 350 },
+            // 物理碰撞：Entity::getPhysicalRadius @ GameLogic!0x1000BCE0 → return *(int*)(this+0x14C)
+            // 同族的 getPhysicalRectA/B @ 0x1000BD00 / 0x1000BD20 读的是 +0x150 / +0x154（碰撞矩形两边）。
+            new CheatDef { Key = "collision", Label = "碰撞体积", Off = 0x14C, Base = "ent", Typ = "u32", Lockable = true, Init = 33 },
         // 等级 = HUD 上那个数字（0x120）；技等 = 分数等级索引（0x140，出卡档位，HUD 等级 = 技等 + 1）
         new CheatDef { Key = "level",  Label = "等级",     Off = 0x120, Base = "ent",  Typ = "u32", Lockable = false, Init = 9 },
         new CheatDef { Key = "skilllv",Label = "技等",     Off = 0x140, Base = "ent",  Typ = "u32", Lockable = false, Init = 8 },
@@ -1817,7 +1820,7 @@ namespace WildsBuff
 
         static Dictionary<string, HeroModelName> LoadPlayerModelNames()
         {
-            using (var stream = typeof(GameMemory).Assembly.GetManifestResourceStream("WildsBuff.PlayerModelNames.json"))
+            using (var stream = typeof(GameMemory).Assembly.GetManifestResourceStream("KGrdzz.PlayerModelNames.json"))
             {
                 if (stream == null) throw new InvalidOperationException("缺少玩家角色名称资源");
                 var names = JsonSerializer.Deserialize<Dictionary<string, HeroModelName>>(stream);

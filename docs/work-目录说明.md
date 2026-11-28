@@ -16,7 +16,7 @@
 | `02_scripts/` | 调试期一次性脚本：窗口截图（`cap*.ps1`）、页面点击（`click.py`）、内存探测（`probe.py`、`scan_*.py`、`dump_ent*.py`） | 会话中临时编写 |
 | `03_screenshots/` | 按阶段分四个子目录：`final/`（当前 v1.0.0 定稿界面与图标）、`1106_prototype/`（网页原型→C# 宿主）、`1107_ui-iteration/`（界面迭代，含已废弃的三标签版）、`1111_in-game/`（实机取点与内存验证）；`_tmp/` 是 `02_scripts` 调试脚本的默认输出位置 | PrintWindow / headless Chrome |
 | `04_logs/` | `server.log`、`srv_err.log`、内存快照 `*.json` | 运行时产生 |
-| `05_legacy/` | 早期原型 `野蛮人BUFF工具.exe`、`野蛮人BUFF编排台.exe`（已被 `dist\野蛮人BUFF\WildsBuff.exe` 取代） | 首发前版本 |
+| `05_legacy/` | 早期原型 `KGrdzz工具.exe`、`KGrdzz编排台.exe`（已被 `dist\KGrdzz\KGrdzz.exe` 取代） | 首发前版本 |
 
 ## 重建办法
 

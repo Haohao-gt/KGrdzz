@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 
-namespace WildsBuff
+namespace KGrdzz
 {
     /// <summary>
     /// 页面 <-> 宿主 的进程内通道。替掉了原来那条 HTTP 环：
