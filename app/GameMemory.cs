@@ -308,6 +308,11 @@ namespace KGrdzz
         public void SetWarpValueRaw(double v) { lock (_gate) _warpValue = v; }
 
         // ── 日志 ──────────────────────────────────────────────────────
+        /// <summary>
+        /// 一条日志两个去处：内存列表（页面「日志」页轮询 /api/logs 用）和磁盘（Diag 统一写
+        /// 程序目录 logs\KGrdzz.log）。以前写 work\04_logs\host.log，装在只读目录就全丢，
+        /// 而且用户根本不知道去哪找。
+        /// </summary>
         public void Log(string msg)
         {
             string line = DateTime.Now.ToString("HH:mm:ss") + "  " + msg;
@@ -316,13 +321,9 @@ namespace KGrdzz
                 _logs.Add(line);
                 if (_logs.Count > 200) _logs.RemoveRange(0, _logs.Count - 200);
             }
-            try
-            {
-                string dir = Path.Combine(_rootDir, "work", "04_logs");
-                Directory.CreateDirectory(dir);
-                File.AppendAllText(Path.Combine(dir, "host.log"), line + Environment.NewLine, Encoding.UTF8);
-            }
-            catch { }
+            // 热键 V 每帧都可能触发，落盘限流 2 秒一条；内存列表与界面不受影响。
+            if (msg != null && msg.StartsWith("热键V", StringComparison.Ordinal) && !Diag.HotkeyThrottle()) return;
+            Diag.Info(msg);
         }
 
         public List<string> Logs

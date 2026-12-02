@@ -30,9 +30,18 @@ $guide = Join-Path $root '使用说明.txt'
 if (-not (Test-Path $guide)) { throw '缺少 使用说明.txt' }
 Copy-Item $guide (Join-Path $stage '使用说明.txt') -Force
 
+# 诊断脚本：用户双击一下就能生成 logs\diag-report.txt，反馈问题时直接发这个文件
+foreach ($n in '诊断.bat', 'diag.ps1') {
+    $src = Join-Path $root $n
+    if (Test-Path $src) { Copy-Item $src (Join-Path $stage $n) -Force }
+    else { Write-Host ('警告：缺少 ' + $n + '，用户反馈问题时没有诊断入口') -ForegroundColor Yellow }
+}
+
 # 解压后直接跑，不要有随机的日志/缓存混进去
-$logs = Join-Path $stage 'work'
-if (Test-Path $logs) { Remove-Item $logs -Recurse -Force }
+foreach ($junk in 'work', 'logs') {
+    $p = Join-Path $stage $junk
+    if (Test-Path $p) { Remove-Item $p -Recurse -Force }
+}
 
 # ── 签名：清单 + 独立签名，宿主启动时用内置公钥自证 ──────────────────
 $signScript = Join-Path $root 'signing\wilds-sign.ps1'
@@ -53,7 +62,7 @@ if (Test-Path $privKey) {
         Get-Content $log | Select-Object -Last 4 | ForEach-Object { Write-Host "  $_" }
     }
     # 自检会生成日志目录，别把随机文件带进包
-    foreach ($junk in 'work', 'wilds_log') {
+    foreach ($junk in 'work', 'logs', 'wilds_log') {
         $p = Join-Path $stage $junk
         if (Test-Path $p) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue }
     }

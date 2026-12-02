@@ -486,14 +486,10 @@ namespace KGrdzz
             base.WndProc(ref m);
         }
 
+        /// <summary>宿主启动阶段的日志，统一走 Diag（写程序目录 logs\KGrdzz.log）。</summary>
         static void Log(string s)
         {
-            try
-            {
-                File.AppendAllText(Path.Combine(Path.GetTempPath(), "wilds_buff_wv2.log"),
-                    DateTime.Now.ToString("HH:mm:ss ") + s + Environment.NewLine);
-            }
-            catch { }
+            Diag.Info(s);
         }
 
         async Task Init()
@@ -554,7 +550,8 @@ namespace KGrdzz
                     Log("nav done ok=" + ev.IsSuccess + " status=" + ev.WebErrorStatus);
                     if (!ev.IsSuccess) return;
                     // 非官方构建：从宿主注入水印，页面里没有对应 DOM，改前端也删不掉
-                    if (!OfficialBuild)
+                    // 自测时置 KGRDZZ_NOWM=1 可跳过，免得盯着水印调界面
+                    if (!OfficialBuild && Environment.GetEnvironmentVariable("KGRDZZ_NOWM") != "1")
                     {
                         try { await web.CoreWebView2.ExecuteScriptAsync(Guard.WatermarkScript()); }
                         catch { }
@@ -789,10 +786,12 @@ namespace KGrdzz
             {
                 if (!File.Exists(Path.Combine(RootDir, "web", "index.html")))
                 {
+                    Diag.Error("预检失败：缺少 web\\index.html，root=" + RootDir);
                     MessageBox.Show(
                         "没有找到界面资源 web\\index.html。\n\n"
                         + "请把整个文件夹一起解压后再运行 KGrdzz.exe，不要把 exe 单独拷出来。\n\n"
-                        + "当前目录：" + RootDir,
+                        + "当前目录：" + RootDir + "\n"
+                        + "诊断日志：" + Diag.LogFile,
                         "KGrdzz · 文件不完整", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return false;
                 }
@@ -809,10 +808,12 @@ namespace KGrdzz
                 GameMemory.Instance.Log("WebView2 运行时检测失败：" + ex.Message);
             }
 
+            Diag.Error("预检失败：找不到 WebView2 运行时");
             DialogResult r = MessageBox.Show(
                 "系统里没有找到 WebView2 运行时，界面无法显示。\n\n"
                 + "点「确定」用浏览器打开微软官方下载页，安装 Evergreen Runtime 后重新启动本工具。\n"
-                + "（Windows 11 与较新的 Windows 10 一般已自带，无需安装。）",
+                + "（Windows 11 与较新的 Windows 10 一般已自带，无需安装。）\n\n"
+                + "诊断日志：" + Diag.LogFile,
                 "KGrdzz · 缺少 WebView2", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (r == DialogResult.OK)
             {
@@ -837,6 +838,36 @@ namespace KGrdzz
                 return;
             }
 
+            // 诊断模式：不开窗口，把环境/完整性/WebView2/日志汇总成 logs\diag-report.txt。
+            // 必须放在 Preflight 之前 —— 环境不满足时也要能出报告。
+            if (args != null && args.Length > 0
+                && string.Equals(args[0], "--diag", StringComparison.OrdinalIgnoreCase))
+            {
+                // 先把日志通道打开：报告第 6 段才有东西可看，也顺带验证一次目录可写。
+                Diag.Init();
+                Diag.Banner(args);
+                Environment.ExitCode = Diag.RunReport();
+                return;
+            }
+
+            Diag.Init();
+            Diag.Banner(args);
+            Diag.Hook();
+
+            try
+            {
+                Boot();
+            }
+            catch (Exception ex)
+            {
+                Diag.Error("启动失败：" + Diag.Describe(ex));
+                Diag.ShowFatal(ex, "启动失败");
+                Environment.ExitCode = 1;
+            }
+        }
+
+        static void Boot()
+        {
             try { Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -853,9 +884,11 @@ namespace KGrdzz
                 GameMemory.Instance.Log("guard=" + kind + "  " + guardDetail);
                 if (kind == BuildKind.Tampered)
                 {
+                    Diag.Error("Guard 拒绝启动：文件被改 —— " + guardDetail);
                     MessageBox.Show(
                         "程序文件被修改过：" + guardDetail + "\n\n"
                         + "这类改动可能被塞了后门。请删掉整个文件夹，从官方渠道重新下载。\n\n"
+                        + "诊断日志：" + Diag.LogFile + "\n\n"
                         + Guard.Channel,
                         "KGrdzz · 文件校验失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
@@ -865,10 +898,11 @@ namespace KGrdzz
                 string tool;
                 if (Guard.ReverseToolPresent(out tool))
                 {
-                    GameMemory.Instance.Log("guard=反调试命中 " + tool);
+                    Diag.Warn("Guard 拒绝启动：反调试命中 " + tool);
                     MessageBox.Show(
                         "检测到调试 / 逆向工具在运行：" + tool + "\n\n"
                         + "为了防改动，本工具在此环境下不启动。关掉相关工具后再打开即可。\n\n"
+                        + "诊断日志：" + Diag.LogFile + "\n\n"
                         + Guard.Channel,
                         "KGrdzz · 已停止", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
