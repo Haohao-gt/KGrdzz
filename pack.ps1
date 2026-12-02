@@ -44,6 +44,16 @@ foreach ($junk in 'work', 'logs') {
     if (Test-Path $p) { Remove-Item $p -Recurse -Force }
 }
 
+# ── CET 兼容标记：必须在签名之前清掉（签名覆盖文件内容） ─────────────
+# 带这个标记的 exe 在老版本 Win10（缺 CET 修复的 ntdll）上会 0xC0000602 直接闪退
+. (Join-Path $root 'tools\cet.ps1')
+$exe = Join-Path $stage 'KGrdzz.exe'
+if (Test-PeCetCompat -Path $exe) {
+    Disable-PeCetCompat -Path $exe | Out-Null
+    Write-Host '已清掉 KGrdzz.exe 的 CET 兼容标记（旧版 Win10 必需）' -ForegroundColor Cyan
+}
+if (Test-PeCetCompat -Path $exe) { throw 'CET 标记清不掉，停止打包' }
+
 # ── 签名：清单 + 独立签名，宿主启动时用内置公钥自证 ──────────────────
 $signScript = Join-Path $root 'signing\wilds-sign.ps1'
 $privKey = Join-Path $root 'signing\private.key.json'

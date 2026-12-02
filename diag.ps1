@@ -110,6 +110,37 @@ foreach ($f in $must) {
 if ($bad.Count -gt 0) { W ('  汇总   : 有 ' + $bad.Count + ' 个文件不正常 -> ' + ($bad -join ', ')) }
 else { W '  汇总   : 关键文件齐全且头部正常' }
 
+# ══ 2.5 CET 兼容标记（.NET 9 在旧版 Win10 上启动即崩的头号原因）══
+Sec '2.5 CET 兼容标记 / 系统 ntdll 版本'
+$cetState = $null
+try {
+    $cetExe = Join-Path $root 'KGrdzz.exe'
+    if (Test-Path -LiteralPath $cetExe) {
+        $bb = [IO.File]::ReadAllBytes($cetExe)
+        $oe = [BitConverter]::ToInt32($bb, 0x3C)
+        $dc = [BitConverter]::ToUInt16($bb, $oe + 24 + 0x46)
+        $cetState = (($dc -band 0x8000) -ne 0)
+        W ('  KGrdzz.exe  DllCharacteristics = 0x' + $dc.ToString('X4') + '   CET_COMPAT = ' + $cetState)
+        if ($cetState) {
+            W '  [警告] exe 声明了 CET 兼容。旧版 Windows 10 的 ntdll 没修好 CET，进程会在 CLR'
+            W '         初始化时直接 RaiseFailFastException（0xC0000602），托管代码一行都不执行 ——'
+            W '         表现就是"双击没反应"，换 CLR 开关、关杀软全部无效。2.5.4 起的包这里必须是 False。'
+        } else {
+            W '  [OK] 未声明 CET 兼容，不会在旧版 Win10 上被影子栈打死。'
+        }
+    } else { W '  KGrdzz.exe 不存在，跳过。' }
+} catch { W ('  读 exe 头失败：' + $_.Exception.Message) }
+
+try {
+    $ntdllPath = Join-Path $env:WINDIR 'System32\ntdll.dll'
+    $ntv = (Get-Item -LiteralPath $ntdllPath).VersionInfo
+    W ('  ntdll.dll   ' + $ntv.FileVersion + '   (产品 ' + $ntv.ProductVersion + ')')
+    W '  判读：2022 年 6 月以前（低于 10.0.19041.1889）的 ntdll 没有 CET 修复；'
+    W '        彻底干净要 KB5044273 / 10.0.19041.5007 以上。系统旧不一定非得升级，'
+    W '        把 exe 的 CET 标记关掉就够。'
+} catch { W ('  读 ntdll 版本失败：' + $_.Exception.Message) }
+
+
 # ══ 3. 目录概况 ══════════════════════════════════════════════════
 Sec '3. 目录概况'
 try {
@@ -523,14 +554,24 @@ if ($trace -and (Test-Path -LiteralPath $trace) -and ((Get-Item -LiteralPath $tr
     $tail = @(Get-Content -LiteralPath $trace -ErrorAction SilentlyContinue | Select-Object -Last 3)
     if (($tail -join ' ') -match 'Loaded library from .*coreclr\.dll') {
         W '  trace 最后一行是 "Loaded library from ...coreclr.dll" => coreclr 已装载，'
-        W '  崩在 coreclr_initialize 内部。这是 CLR 特性兼容问题（W^X 双映射 / JIT 初始化），'
-        W '  不是缺 .NET 运行库，也不是杀软把 exe 删了。'
+        W '  崩在 coreclr_initialize 内部。.NET 9 的头号元凶是 CET 影子栈：旧版 Win10 的'
+        W '  ntdll 没有相应修复，CLR 一碰影子栈就 fail-fast。看 2.5 段的 CET_COMPAT。'
+        W '  不是缺 .NET 运行库，不是杀软删文件，也不是 W^X 双映射。'
     }
 } elseif (Test-Path -LiteralPath $exe) {
     W '  COREHOST_TRACE 没有内容 => 崩溃点在 hostfxr 之前，最可能是执行策略或安全软件直接拦了 exe。'
 }
 if ($script:winner) { W ('  ★ 5.5 已经找到解药：「' + $script:winner.n + '」那一组开关能让程序启动。') }
-if ($script:allFailFast) { W '  5.5 四组开关全崩 => 排除 CLR 特性，重点看第 6/9/10 段。' }
+if ($script:allFailFast) {
+    W '  5.5 四组开关全崩 => 与 CLR 开关无关。0xC0000602 + 零日志 + 旧版 Win10，'
+    W '                     基本就是 CET 影子栈，看 2.5 段：CET_COMPAT 必须是 False。'
+}
+if ($cetState -eq $true) {
+    W '  ★ 定位：exe 仍带 CET 标记，这就是崩溃原因。请换 2.5.4 及以后的包。'
+}
+if ($cetState -eq $false) {
+    W '  CET 标记已关。若仍旧 0xC0000602，把 2.5 / 5.6 / 7 段一起发给作者。'
+}
 W ''
 W '  把本文件整个发给作者即可，不需要额外描述现象。'
 

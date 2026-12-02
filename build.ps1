@@ -86,6 +86,24 @@ if (Test-Path (Join-Path $root 'icons')) {
 Get-ChildItem $Dest -Filter *.pdb -File | Remove-Item -Force
 Get-ChildItem $Dest -Filter *.xml -File | Remove-Item -Force
 
+# ── 3.5 CET 兼容标记 ───────────────────────────────────────────────
+# .NET 9 的 apphost 默认带 CET 兼容标记（DllCharacteristics 0x8000）。老版本
+# Windows 10 的 ntdll 缺少 2022 年那批 CET 修复，进程会在 coreclr 初始化阶段
+# fail-fast（0xC0000602），托管代码一行都不执行，用户看到的就是"双击没反应"。
+Step '3.5/4' '清 CET 兼容标记（旧版 Win10 兼容）'
+. (Join-Path $root 'tools\cet.ps1')
+$exePath = Join-Path $Dest 'KGrdzz.exe'
+if (Test-PeCetCompat -Path $exePath) {
+    Disable-PeCetCompat -Path $exePath | Out-Null
+    Info '已清掉 KGrdzz.exe 的 CET 标记'
+} else {
+    Info 'KGrdzz.exe 本来就不带 CET 标记'
+}
+if (Test-PeCetCompat -Path $exePath) {
+    throw 'CET 标记清不掉：这样的包在旧版 Win10 上会 0xC0000602 起不来'
+}
+Info ('DllCharacteristics = 0x{0:X4}' -f (Get-PeDllCharacteristics -Path $exePath))
+
 # ── 4. 校验 ─────────────────────────────────────────────────────────
 Step '4/4' '校验产物'
 $must = @(
@@ -102,6 +120,11 @@ $must = @(
 $missing = @()
 foreach ($f in $must) { if (-not (Test-Path (Join-Path $Dest $f))) { $missing += $f } }
 if ($missing.Count -gt 0) { throw ('产物缺文件：' + ($missing -join ', ')) }
+
+# 硬门槛：带 CET 标记的 exe 在老版本 Win10 上必然 0xC0000602，不许流出去
+if (Test-PeCetCompat -Path (Join-Path $Dest 'KGrdzz.exe')) {
+    throw 'exe 带 CET 兼容标记，旧版 Win10 会 0xC0000602 起不来'
+}
 
 $exeVer = (Get-Item (Join-Path $Dest 'KGrdzz.exe')).VersionInfo.FileVersion
 $size = [math]::Round((Get-ChildItem $Dest -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1)
