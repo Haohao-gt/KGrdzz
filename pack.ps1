@@ -31,7 +31,8 @@ if (-not (Test-Path $guide)) { throw '缺少 使用说明.txt' }
 Copy-Item $guide (Join-Path $stage '使用说明.txt') -Force
 
 # 诊断脚本：用户双击一下就能生成 logs\diag-report.txt，反馈问题时直接发这个文件
-foreach ($n in '诊断.bat', 'diag.ps1') {
+# 兼容启动器：双击 exe 没反应时的第二入口，关掉 CLR 里在受限环境会 fail-fast 的特性
+foreach ($n in '诊断.bat', 'diag.ps1', '启动（兼容模式）.bat') {
     $src = Join-Path $root $n
     if (Test-Path $src) { Copy-Item $src (Join-Path $stage $n) -Force }
     else { Write-Host ('警告：缺少 ' + $n + '，用户反馈问题时没有诊断入口') -ForegroundColor Yellow }

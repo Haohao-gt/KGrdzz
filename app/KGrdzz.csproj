@@ -6,9 +6,9 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>KGrdzz</AssemblyName>
-    <Version>2.5.2</Version>
-    <AssemblyVersion>2.5.2.0</AssemblyVersion>
-    <FileVersion>2.5.2.0</FileVersion>
+    <Version>2.5.3</Version>
+    <AssemblyVersion>2.5.3.0</AssemblyVersion>
+    <FileVersion>2.5.3.0</FileVersion>
     <InformationalVersion>2.5.0</InformationalVersion>
     <Product>KGrdzz</Product>
     <Company>阴暗的小屋</Company>
@@ -31,6 +31,21 @@
   <ItemGroup>
     <EmbeddedResource Include="../data/player_model_names.json" LogicalName="KGrdzz.PlayerModelNames.json" />
     <EmbeddedResource Include="guard.pub.txt" LogicalName="KGrdzz.guard.pub.txt" />
+  </ItemGroup>
+  <!--
+    启动兼容性：关闭 CLR 的 W^X（Write-XOR-Execute）可执行内存。
+
+    .NET 6+ 默认用 NtCreateSection + 双映射（RW 一份 / RX 一份）分配 JIT 可执行内存。
+    这套机制在下列环境里会失败：国产安全软件的内核 hook、云桌面/VDI、HVCI 策略、
+    被改过的 pagefile 设置。失败时 CLR 在 coreclr_initialize 里直接
+    RaiseFailFastException，退出码 0xC0000602，托管代码一行都不执行 —— 表现为
+    “双击没反应”，且写不出任何日志。
+
+    关闭后回退到旧的 VirtualAlloc(PAGE_EXECUTE_READWRITE) 路径，对 WinForms 桌面
+    应用没有任何功能损失（W^X 主要给 WASM/JIT 密集场景省内存）。
+  -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Runtime.EnableWriteXorExecute" Value="false" />
   </ItemGroup>
   <ItemGroup>
     <None Include="../assets/app.ico" CopyToOutputDirectory="PreserveNewest" Link="app.ico" />

@@ -190,6 +190,85 @@ if (Test-Path -LiteralPath $exe) {
     }
 } else { W '  跳过（exe 不存在）' }
 
+# ══ 5.5 CLR 降级重试：逐个关掉 CLR 特性，看哪个能让进程活下来 ═══
+Sec '5.5 CLR 初始化降级重试（定位 0xC0000602 到底是哪个特性炸的）'
+W '  依次用不同 CLR 兼容开关启动，记退出码。哪一组不崩，那一组就是解药。'
+$knobs = @('DOTNET_EnableWriteXorExecute', 'DOTNET_TieredCompilation', 'DOTNET_ReadyToRun',
+    'DOTNET_gcConcurrent', 'DOTNET_EnableAlternateStackCheck', 'DOTNET_EnableDiagnostics')
+$combos = @(
+    @{ n = '1 只关 W^X'; e = @('DOTNET_EnableWriteXorExecute=0') },
+    @{ n = '2 关 W^X + 分层编译'; e = @('DOTNET_EnableWriteXorExecute=0', 'DOTNET_TieredCompilation=0') },
+    @{ n = '3 再加关 R2R'; e = @('DOTNET_EnableWriteXorExecute=0', 'DOTNET_TieredCompilation=0', 'DOTNET_ReadyToRun=0') },
+    @{ n = '4 全套降级'; e = @('DOTNET_EnableWriteXorExecute=0', 'DOTNET_TieredCompilation=0', 'DOTNET_ReadyToRun=0',
+            'DOTNET_gcConcurrent=0', 'DOTNET_EnableAlternateStackCheck=0', 'DOTNET_EnableDiagnostics=0') }
+)
+$saved = @{}
+foreach ($k in $knobs) { $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process') }
+$winner = $null
+$allFailFast = $true
+if (Test-Path -LiteralPath $exe) {
+    foreach ($c in $combos) {
+        foreach ($k in $knobs) { [Environment]::SetEnvironmentVariable($k, $null, 'Process') }
+        foreach ($kv in $c.e) {
+            $i = $kv.IndexOf('='); [Environment]::SetEnvironmentVariable($kv.Substring(0, $i), $kv.Substring($i + 1), 'Process')
+        }
+        $res = '(未运行)'; $ok = $false
+        try {
+            $pp = Start-Process -FilePath $exe -ArgumentList '--diag' -PassThru -WindowStyle Hidden -ErrorAction Stop
+            if (-not $pp.WaitForExit(25000)) {
+                try { $pp.Kill() } catch { }
+                $res = '超时未退出（进程活着，多半已经起来了）'; $ok = $true
+            } else {
+                $cc = $pp.ExitCode
+                $hh = '0x' + ('{0:X8}' -f $cc)
+                $res = $cc.ToString() + ' (' + $hh + ')'
+                if ($cc -eq 0) { $res += '  <== 通过'; $ok = $true }
+                elseif ($hh -eq '0xC0000602') { $res += '  <== 仍然 fail-fast' }
+                else { $ok = $true }
+            }
+        } catch { $res = '启动失败：' + $_.Exception.Message }
+        if ($ok) {
+            $allFailFast = $false
+            if (-not $winner) { $winner = $c }
+            W ('  [' + $c.n + '] ' + $res + '   ★ 这一组可行')
+        } else {
+            W ('  [' + $c.n + '] ' + $res)
+        }
+    }
+    foreach ($k in $knobs) { [Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process') }
+} else { W '  跳过（exe 不存在）' }
+if ($winner) {
+    W ('  判读 : 「' + $winner.n + '」能让程序启动 => 就是 CLR 特性兼容问题，把这一组开关固化进启动器即可。')
+} elseif (Test-Path -LiteralPath $exe) {
+    W '  判读 : 四组全崩 => 与 CLR 特性无关，是外部拦截或 runtimeconfig 根本没被读到，看第 6/9/10 段。'
+}
+
+# ══ 5.6 stderr 捕获：CLR 的 Fatal error 原文 ════════════════════
+Sec '5.6 stderr 捕获（CLR 崩前会往 stderr 打 Fatal error 原文）'
+$so = Join-Path $env:TEMP ('kgrdzz-stdout-' + $PID + '.txt')
+$se = Join-Path $env:TEMP ('kgrdzz-stderr-' + $PID + '.txt')
+if (Test-Path -LiteralPath $exe) {
+    foreach ($f in @($so, $se)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } }
+    try {
+        $line = '""' + $exe + '" --diag > "' + $so + '" 2> "' + $se + '""'
+        $cp = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', $line -PassThru -WindowStyle Hidden -ErrorAction Stop
+        if (-not $cp.WaitForExit(25000)) { try { $cp.Kill() } catch { } }
+        Start-Sleep -Milliseconds 300
+        $seLen = if (Test-Path -LiteralPath $se) { (Get-Item -LiteralPath $se).Length } else { -1 }
+        $soLen = if (Test-Path -LiteralPath $so) { (Get-Item -LiteralPath $so).Length } else { -1 }
+        W ('  stdout ' + $soLen + ' 字节   stderr ' + $seLen + ' 字节')
+        if ($seLen -gt 0) {
+            W '  stderr 内容（重点看 Fatal error / Unhandled exception）：'
+            foreach ($l in @(Get-Content -LiteralPath $se -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -First 40)) {
+                $t = '' + $l; if ($t.Length -gt 300) { $t = $t.Substring(0, 300) + '…' }; W ('    ' + $t)
+            }
+        } elseif ($seLen -eq 0) {
+            W '  stderr 为空 => CLR 是 RaiseFailFastException 直接死的，没有走打印路径。'
+            W '              （WIN10 的 fail-fast 一般不打印；这时只能靠 5.5 的重试矩阵来二分。）'
+        }
+    } catch { W ('  失败 : ' + $_.Exception.Message) }
+} else { W '  跳过（exe 不存在）' }
+
 # ══ 6. 程序自己的日志 ════════════════════════════════════════════
 Sec '6.5 启动探针 %TEMP%\KGrdzz-boot.log（Main 之前崩溃的唯一线索）'
 $probe = Join-Path $env:TEMP 'KGrdzz-boot.log'
@@ -441,9 +520,17 @@ if (-not (Test-Path -LiteralPath $log)) {
 }
 if ($trace -and (Test-Path -LiteralPath $trace) -and ((Get-Item -LiteralPath $trace).Length -gt 0)) {
     W '  COREHOST_TRACE 有内容 => 崩溃点在 hostfxr 之后（CLR 加载 / 主程序集 / 类型初始化）。'
+    $tail = @(Get-Content -LiteralPath $trace -ErrorAction SilentlyContinue | Select-Object -Last 3)
+    if (($tail -join ' ') -match 'Loaded library from .*coreclr\.dll') {
+        W '  trace 最后一行是 "Loaded library from ...coreclr.dll" => coreclr 已装载，'
+        W '  崩在 coreclr_initialize 内部。这是 CLR 特性兼容问题（W^X 双映射 / JIT 初始化），'
+        W '  不是缺 .NET 运行库，也不是杀软把 exe 删了。'
+    }
 } elseif (Test-Path -LiteralPath $exe) {
     W '  COREHOST_TRACE 没有内容 => 崩溃点在 hostfxr 之前，最可能是执行策略或安全软件直接拦了 exe。'
 }
+if ($script:winner) { W ('  ★ 5.5 已经找到解药：「' + $script:winner.n + '」那一组开关能让程序启动。') }
+if ($script:allFailFast) { W '  5.5 四组开关全崩 => 排除 CLR 特性，重点看第 6/9/10 段。' }
 W ''
 W '  把本文件整个发给作者即可，不需要额外描述现象。'
 
