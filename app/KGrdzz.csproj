@@ -1,15 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <!--
+      .NET 8（LTS），不要随手升到 9。
+      .NET 9 的 coreclr 在 coreclr_initialize 里对 CET 影子栈与「特殊用户态 APC」
+      做强制校验（threads.cpp 里的断言）。旧补丁级别的 Win10（例如 19044.1766 /
+      ntdll 10.0.19041.1741）两条路都过不去：带 CET 标记被影子栈打死；把标记
+      去掉又会卡在特殊 APC 初始化。两种都是 RaiseFailFastException → 0xC0000602，
+      托管代码一行都不执行。.NET 8 没有这套校验，是这类机器唯一能跑的选择。
+      详见 release notes 2.5.5。
+    -->
+    <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>KGrdzz</AssemblyName>
-    <Version>2.5.4</Version>
-    <AssemblyVersion>2.5.4.0</AssemblyVersion>
-    <FileVersion>2.5.4.0</FileVersion>
-    <InformationalVersion>2.5.4</InformationalVersion>
+    <Version>2.5.5</Version>
+    <AssemblyVersion>2.5.5.0</AssemblyVersion>
+    <FileVersion>2.5.5.0</FileVersion>
+    <InformationalVersion>2.5.5</InformationalVersion>
     <Product>KGrdzz</Product>
     <Company>阴暗的小屋</Company>
     <RootNamespace>KGrdzz</RootNamespace>

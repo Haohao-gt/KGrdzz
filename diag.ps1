@@ -327,6 +327,165 @@ if (Test-Path -LiteralPath $probe) {
     W '           要么 exe 根本没被启动（双击被拦截 / 路径不存在），要么 CLR 加载阶段就死了。'
     W '           此时只有第 5 段的 COREHOST_TRACE 能说话：trace 也是空的就说明 exe 被外部拦住。'
 }
+# ══ 6.6 调试事件捕获：CLR 的断言原文 ════════════════════════════
+# CoreCLR 在 coreclr_initialize 里 fail-fast 之前，会把断言原文通过
+# OutputDebugString 打给「调试器」。没有调试器就一个字都留不下（stderr 是空的，
+# WER 里也只有模块名）。这里用 CreateProcess(DEBUG_ONLY_THIS_PROCESS) + 调试事件
+# 循环把它截下来 —— 这是唯一能拿到 *到底哪个断言* 炸了的办法。
+Sec '6.6 调试事件捕获（CLR 的断言原文 / 首次异常码）'
+if (-not (Test-Path -LiteralPath $exe)) {
+    W '  跳过（exe 不存在）'
+} else {
+    $dbgSrc = @'
+using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
+public static class KGrdzzDbg
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct STARTUPINFO
+    {
+        public int cb; public string lpReserved; public string lpDesktop; public string lpTitle;
+        public int dwX; public int dwY; public int dwXSize; public int dwYSize;
+        public int dwXCountChars; public int dwYCountChars; public int dwFillAttribute;
+        public int dwFlags; public short wShowWindow; public short cbReserved2;
+        public IntPtr lpReserved2; public IntPtr hStdInput; public IntPtr hStdOutput; public IntPtr hStdError;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROCESS_INFORMATION { public IntPtr hProcess; public IntPtr hThread; public int dwProcessId; public int dwThreadId; }
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool CreateProcessW(string app, string cmd, IntPtr pa, IntPtr ta, bool inherit,
+        uint flags, IntPtr env, string cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool WaitForDebugEvent(IntPtr e, uint ms);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool ContinueDebugEvent(uint pid, uint tid, uint status);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool DebugSetProcessKillOnExit(bool kill);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool ReadProcessMemory(IntPtr hp, IntPtr addr, byte[] buf, IntPtr size, out IntPtr read);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr h, uint code);
+
+    const uint DEBUG_ONLY_THIS_PROCESS = 0x2;
+    const uint CREATE_NO_WINDOW = 0x08000000;
+    const uint DBG_CONTINUE = 0x00010002;
+    const uint DBG_EXCEPTION_NOT_HANDLED = 0x80010001;
+
+    public static string Capture(string exePath, string args, int timeoutMs)
+    {
+        var lines = new List<string>();
+        var si = new STARTUPINFO();
+        si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+        si.dwFlags = 1;            // STARTF_USESHOWWINDOW
+        si.wShowWindow = 0;        // SW_HIDE
+        PROCESS_INFORMATION pi;
+        string cmd = "\"" + exePath + "\" " + args;
+        if (!CreateProcessW(exePath, cmd, IntPtr.Zero, IntPtr.Zero, false,
+                DEBUG_ONLY_THIS_PROCESS | CREATE_NO_WINDOW, IntPtr.Zero, null, ref si, out pi))
+            return "CreateProcess 失败：" + Marshal.GetLastWin32Error();
+        try { DebugSetProcessKillOnExit(false); } catch { }
+
+        IntPtr ev = Marshal.AllocHGlobal(512);
+        var sw = DateTime.UtcNow;
+        int lastExit = -1;
+        bool done = false;
+        try
+        {
+            while (!done)
+            {
+                if ((DateTime.UtcNow - sw).TotalMilliseconds > timeoutMs) { lines.Add("[超时 " + timeoutMs + "ms，强制结束]"); break; }
+                if (!WaitForDebugEvent(ev, 200)) continue;
+                int code = Marshal.ReadInt32(ev, 0);
+                int pid = Marshal.ReadInt32(ev, 4);
+                int tid = Marshal.ReadInt32(ev, 8);
+                uint cont = DBG_CONTINUE;
+                switch (code)
+                {
+                    case 1: // EXCEPTION_DEBUG_EVENT
+                        {
+                            int exc = Marshal.ReadInt32(ev, 16);
+                            int first = Marshal.ReadInt32(ev, 16 + 152);
+                            IntPtr addr = Marshal.ReadIntPtr(ev, 32);
+                            string tag = (exc == unchecked((int)0x80000003)) ? "[断点]" : "";
+                            lines.Add("EXCEPTION " + tag + " 0x" + ((uint)exc).ToString("X8")
+                                + "  addr=0x" + ((ulong)addr.ToInt64()).ToString("X") + (first != 0 ? "  first-chance" : "  second-chance"));
+                            cont = DBG_EXCEPTION_NOT_HANDLED;
+                            if (exc == unchecked((int)0x80000003)) cont = DBG_CONTINUE;
+                            if (exc == unchecked((int)0xC0000602)) { }   // 拦不住，让它继续死
+                            break;
+                        }
+                    case 8: // OUTPUT_DEBUG_STRING_EVENT
+                        {
+                            IntPtr p = Marshal.ReadIntPtr(ev, 16);
+                            short uni = Marshal.ReadInt16(ev, 24);
+                            int len = (int)(ushort)Marshal.ReadInt16(ev, 26);
+                            int bytes = (uni != 0) ? len * 2 : len;
+                            if (bytes > 0 && bytes < 8192)
+                            {
+                                var buf = new byte[bytes];
+                                IntPtr got;
+                                if (ReadProcessMemory(pi.hProcess, p, buf, (IntPtr)bytes, out got) && got.ToInt64() > 0)
+                                {
+                                    string s = (uni != 0) ? Encoding.Unicode.GetString(buf, 0, (int)got.ToInt64())
+                                                          : Encoding.Default.GetString(buf, 0, (int)got.ToInt64());
+                                    foreach (var ln in s.Replace("\r", "").Split('\n'))
+                                        if (ln.Trim().Length > 0) lines.Add("DBG: " + ln.Trim());
+                                }
+                            }
+                            break;
+                        }
+                    case 5: // EXIT_PROCESS_DEBUG_EVENT
+                        lastExit = Marshal.ReadInt32(ev, 16);
+                        done = true;
+                        break;
+                }
+                if (!ContinueDebugEvent((uint)pid, (uint)tid, cont)) break;
+                if (done) break;
+            }
+        }
+        finally
+        {
+            if (!done) { try { TerminateProcess(pi.hProcess, 0xFFFFFFFF); } catch { } }
+            Marshal.FreeHGlobal(ev);
+            try { CloseHandle(pi.hThread); } catch { }
+            try { CloseHandle(pi.hProcess); } catch { }
+        }
+        if (lastExit >= 0) lines.Add("EXIT_CODE " + lastExit + " (0x" + ((uint)lastExit).ToString("X8") + ")");
+        return string.Join("\n", lines.ToArray());
+    }
+}
+'@
+    $captured = $null
+    try {
+        if (-not ('KGrdzzDbg' -as [type])) { Add-Type -TypeDefinition $dbgSrc -Language CSharp -ErrorAction Stop }
+        $captured = [KGrdzzDbg]::Capture($exe, '--diag', 15000)
+    } catch {
+        W ('  Add-Type/捕获失败 : ' + $_.Exception.Message)
+    }
+    if ($captured) {
+        $cl = @($captured -split "`n" | Where-Object { $_.Trim().Length -gt 0 })
+        if ($cl.Count -eq 0) {
+            W '  没有捕获到任何调试事件（连 OutputDebugString 都没有）。'
+        } else {
+            W ('  捕获 ' + $cl.Count + ' 行：')
+            foreach ($l in ($cl | Select-Object -First 60)) {
+                $t = '' + $l; if ($t.Length -gt 400) { $t = $t.Substring(0, 400) + '…' }; W ('    ' + $t)
+            }
+            $allCap = ($cl -join "`n")
+            if ($allCap -match 'Assert failure|Assertion|assert') {
+                W '  ★ 抓到了 CLR 的断言原文（上面 DBG: 那几行）—— 这一行就是根因，直接发给作者。'
+            }
+            if ($allCap -match '0xC0000602') {
+                W '  判读 : 调试器视角下仍然是 0xC0000602，且断言原文在上方。'
+            }
+        }
+    }
+}
+
 Sec '6. 程序日志 logs\KGrdzz.log'
 $log = Join-Path $root 'logs\KGrdzz.log'
 if (Test-Path -LiteralPath $log) {
