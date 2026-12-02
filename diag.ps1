@@ -1,197 +1,474 @@
-﻿# KGrdzz 诊断脚本 —— 由 诊断.bat 调用
+﻿# KGrdzz 深度诊断脚本 v2 —— 由 诊断.bat 调用
 #
-# 目的：用户「双击没反应」时，让他双击 诊断.bat 就能生成一份可以直接发给作者的
-#       logs\diag-report.txt，里面包含：系统环境、文件是否齐全、WebView2 是否可用、
-#       目录是否可写、杀软是否隔离过、系统事件日志里有没有崩溃记录、以及程序自己的日志。
+# 与 v1 的区别：完全不依赖 KGrdzz.exe 能跑起来。
+# 目标场景：双击没反应 / 主程序一启动就 0xc0000602 崩掉 / --diag 写不出任何日志。
+# 这种时候唯一能拿到真相的地方是：退出码、hostfxr 的 COREHOST_TRACE、WER 报表、
+# 文件完整性、以及系统策略拦截日志。
 #
 # 编码：本文件必须存为 UTF-8 with BOM，否则 Windows PowerShell 5.1 会按 GBK 读，中文全乱。
-#       文件名保持 ASCII，避免 诊断.bat 里的路径解析问题。
 
 $ErrorActionPreference = 'Continue'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
-Set-Location -LiteralPath $PSScriptRoot
+try { Set-Location -LiteralPath $PSScriptRoot } catch { }
 
 $root = $PSScriptRoot
-$exe = Join-Path $root 'KGrdzz.exe'
-$rptDir = Join-Path $root 'logs'
-$rpt = Join-Path $rptDir 'diag-report.txt'
+if (-not $root) { $root = Split-Path -Parent $MyInvocation.MyCommand.Path }
+$exe  = Join-Path $root 'KGrdzz.exe'
 
-function Line([string]$text, [string]$color) {
-    if ($color) { Write-Host $text -ForegroundColor $color } else { Write-Host $text }
+$S = New-Object System.Text.StringBuilder
+function W([string]$t) { [void]$S.AppendLine($t) }
+function Sec([string]$t) { [void]$S.AppendLine(''); [void]$S.AppendLine('----- ' + $t + ' -----') }
+function Say([string]$t, [string]$c) { if ($c) { Write-Host $t -ForegroundColor $c } else { Write-Host $t } }
+
+try { Clear-Host } catch { }
+Say '==========================================' 'Cyan'
+Say '  KGrdzz 深度诊断 v2' 'Cyan'
+Say '==========================================' 'Cyan'
+Say ''
+Say '正在收集信息，大约 20 秒，期间请不要关闭这个窗口…'
+Say ''
+
+W 'KGrdzz 深度诊断报告 v2'
+W ('生成时间 : ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
+W ('目录     : ' + $root)
+
+# ══ 1. 环境 ══════════════════════════════════════════════════════
+Sec '1. 运行环境'
+try {
+    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+    W ('  系统     : ' + $os.Caption + '  ' + $os.Version + '  ' + $os.OSArchitecture)
+} catch { W ('  系统     : 读取失败 ' + $_.Exception.Message) }
+try {
+    $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
+    W ('  版本     : ' + $cv.DisplayVersion + ' build ' + $cv.CurrentBuildNumber + '.' + $cv.UBR + '   edition=' + $cv.EditionID)
+} catch { }
+W ('  PowerShell: ' + $PSVersionTable.PSVersion + '  (' + $PSVersionTable.CLRVersion + ')')
+$admin = $false
+try { $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { }
+W ('  管理员   : ' + $admin)
+try {
+    $drv = (Get-Item -LiteralPath $root).PSDrive
+    if ($drv) {
+        if ($drv.Free -ge 0) { W ('  磁盘剩余 : ' + [math]::Round($drv.Free / 1GB, 1) + ' GB  (' + $drv.Root + ')') }
+    }
+} catch { }
+
+# ══ 2. 关键文件完整性 ════════════════════════════════════════════
+Sec '2. 关键文件（大小 + PE 头）'
+$must = @(
+    'KGrdzz.exe',
+    'KGrdzz.dll',
+    'KGrdzz.runtimeconfig.json',
+    'KGrdzz.deps.json',
+    'hostfxr.dll',
+    'hostpolicy.dll',
+    'coreclr.dll',
+    'clrjit.dll',
+    'System.Private.CoreLib.dll',
+    'WebView2Loader.dll',
+    'Microsoft.Web.WebView2.Core.dll',
+    'Microsoft.Web.WebView2.WinForms.dll',
+    'integrity.json',
+    'integrity.sig',
+    'web\index.html',
+    'data\buff_catalog.csv',
+    'data\modes.json'
+)
+$bad = @()
+foreach ($f in $must) {
+    $p = Join-Path $root $f
+    if (-not (Test-Path -LiteralPath $p)) {
+        W ('  [缺失] ' + $f)
+        $bad += $f
+        continue
+    }
+    try {
+        $i = Get-Item -LiteralPath $p
+        $len = $i.Length
+        $tag = ''
+        if ($f -match '\.(dll|exe)$') {
+            if ($len -lt 1024) { $tag = '  <== 文件被清空/截断' ; $bad += $f }
+            elseif ($len -eq 0) { $tag = '  <== 0 字节' ; $bad += $f }
+            else {
+                try {
+                    $b = [IO.File]::ReadAllBytes($p)
+                    if (-not ($b.Length -ge 2 -and $b[0] -eq 0x4D -and $b[1] -eq 0x5A)) {
+                        $tag = '  <== 不是有效的 PE 文件（被改写/劫持）'
+                        $bad += $f
+                    }
+                } catch { $tag = '  <== 读不出来：' + $_.Exception.Message }
+            }
+        } else {
+            if ($len -eq 0) { $tag = '  <== 0 字节' ; $bad += $f }
+        }
+        W ('  [OK]   ' + $f.PadRight(42) + ('{0,12}' -f $len) + $tag)
+    } catch {
+        W ('  [异常] ' + $f + '  ' + $_.Exception.Message)
+        $bad += $f
+    }
 }
+if ($bad.Count -gt 0) { W ('  汇总   : 有 ' + $bad.Count + ' 个文件不正常 -> ' + ($bad -join ', ')) }
+else { W '  汇总   : 关键文件齐全且头部正常' }
 
-Line '==========================================' 'Cyan'
-Line '  KGrdzz 诊断' 'Cyan'
-Line '==========================================' 'Cyan'
-Line ''
-
-if (-not (Test-Path -LiteralPath $rptDir)) {
-    try { New-Item -ItemType Directory -Path $rptDir -Force | Out-Null } catch { }
-}
-
-# ── 1. 主程序在不在 ─────────────────────────────────────────────────
-if (-not (Test-Path -LiteralPath $exe)) {
-    Line '[问题] 当前目录没有 KGrdzz.exe' 'Yellow'
-    Line '       最常见原因：杀毒软件把它隔离/删掉了，或者压缩包没解压就直接双击。'
-    Line '       请先看下面报告里的「关键文件」和「杀毒软件检测记录」。'
-    Line ''
-    Line '正在生成基础环境报告…'
-
-    $sb = New-Object System.Text.StringBuilder
-    [void]$sb.AppendLine('KGrdzz 基础诊断报告（主程序缺失）')
-    [void]$sb.AppendLine('生成时间 : ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
-    [void]$sb.AppendLine('目录     : ' + $root)
-    [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('【1】系统')
-    try {
-        $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
-        [void]$sb.AppendLine('  ' + $os.Caption + '  ' + $os.Version + '  ' + $os.OSArchitecture)
-        [void]$sb.AppendLine('  安装时间 : ' + $os.InstallDate.ToString('yyyy-MM-dd'))
-    } catch {
-        [void]$sb.AppendLine('  读取失败 : ' + $_.Exception.Message)
+# ══ 3. 目录概况 ══════════════════════════════════════════════════
+Sec '3. 目录概况'
+try {
+    $all = @(Get-ChildItem -LiteralPath $root -Recurse -File -ErrorAction Stop)
+    $sum = 0
+    foreach ($x in $all) { $sum += $x.Length }
+    $dlls = @($all | Where-Object { $_.Extension -eq '.dll' })
+    W ('  文件总数 : ' + $all.Count + '   dll 数 : ' + $dlls.Count + '   总字节 : ' + $sum + '  (' + [math]::Round($sum / 1MB, 1) + ' MB)')
+    W '  对照基线 : 官方完整包 380+ 个文件 / 约 118 MB。数量明显偏少 = 被杀软删过。'
+    $zero = @($all | Where-Object { $_.Length -eq 0 })
+    if ($zero.Count -gt 0) {
+        W ('  0 字节文件 : ' + $zero.Count)
+        foreach ($z in $zero | Select-Object -First 20) { W ('    ' + $z.FullName.Substring($root.Length).TrimStart('\')) }
     }
-    try {
-        $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
-        [void]$sb.AppendLine('  版本号   : ' + $cv.DisplayVersion + ' build ' + $cv.CurrentBuildNumber + '.' + $cv.UBR)
-        [void]$sb.AppendLine('  版本类型 : ' + $cv.EditionID)
-    } catch { }
-    [void]$sb.AppendLine('')
+} catch { W ('  枚举失败 : ' + $_.Exception.Message) }
 
-    [void]$sb.AppendLine('【2】关键文件')
-    $must = @('KGrdzz.exe', 'KGrdzz.dll', 'KGrdzz.runtimeconfig.json', 'KGrdzz.deps.json',
-              'integrity.json', 'integrity.sig', 'WebView2Loader.dll',
-              'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll',
-              'web\index.html', 'data\buff_catalog.csv', 'data\modes.json')
-    $miss = 0
-    foreach ($f in $must) {
-        $p = Join-Path $root $f
-        if (Test-Path -LiteralPath $p) { [void]$sb.AppendLine('  [OK]   ' + $f) }
-        else { [void]$sb.AppendLine('  [缺失] ' + $f); $miss++ }
-    }
-    [void]$sb.AppendLine('  汇总 : 缺 ' + $miss + ' 个（缺 KGrdzz.exe / *.dll 基本就是被隔离了）')
-    [void]$sb.AppendLine('')
+$probe = Join-Path $root ('.write-probe-' + $PID)
+try {
+    Set-Content -LiteralPath $probe -Value '1' -Encoding ASCII -ErrorAction Stop
+    Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+    W '  目录可写 : 是'
+} catch { W ('  目录可写 : 否 —— ' + $_.Exception.Message) }
 
-    [void]$sb.AppendLine('【3】目录概况')
+# ══ 4. 直接运行，拿退出码 ════════════════════════════════════════
+Sec '4. 直接运行 KGrdzz.exe --diag（看退出码）'
+$exitText = '(未运行)'
+$timeout = $false
+if (Test-Path -LiteralPath $exe) {
     try {
-        $files = Get-ChildItem -LiteralPath $root -File -ErrorAction Stop
-        [void]$sb.AppendLine('  根目录文件数 : ' + $files.Count + '（完整包应该是 200+）')
-    } catch {
-        [void]$sb.AppendLine('  枚举失败 : ' + $_.Exception.Message)
-    }
-    try {
-        $probe = Join-Path $root ('.write-probe-' + $PID)
-        Set-Content -LiteralPath $probe -Value '1' -Encoding ASCII -ErrorAction Stop
-        Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
-        [void]$sb.AppendLine('  目录可写     : 是')
-    } catch {
-        [void]$sb.AppendLine('  目录可写     : 否 —— ' + $_.Exception.Message)
-    }
-    [void]$sb.AppendLine('')
+        $old = Join-Path $root 'logs\diag-report.txt'
+        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
+        $p = Start-Process -FilePath $exe -ArgumentList '--diag' -PassThru -WindowStyle Hidden -ErrorAction Stop
+        if (-not $p.WaitForExit(20000)) { $timeout = $true; try { $p.Kill() } catch { } }
+        if ($timeout) { $exitText = '超时未退出（20 秒），已强杀' }
+        else {
+            $c = $p.ExitCode
+            $hex = '0x' + ('{0:X8}' -f $c)
+            $exitText = ($c.ToString()) + '  (' + $hex + ')'
+            if ($hex -eq '0xC0000602') { $exitText += '  <== STATUS_FAIL_FAST_EXCEPTION：托管/宿主层未捕获异常，进程被强制终止' }
+            elseif ($hex -eq '0xC0000005') { $exitText += '  <== 访问冲突' }
+            elseif ($hex -eq '0xC0000135') { $exitText += '  <== 缺少依赖 DLL' }
+            elseif ($hex -eq '0x80008096') { $exitText += '  <== 找不到 .NET 运行时' }
+        }
+    } catch { $exitText = '启动失败：' + $_.Exception.Message }
+} else { $exitText = 'KGrdzz.exe 不存在' }
+W ('  退出码   : ' + $exitText)
 
+# ══ 5. COREHOST_TRACE：宿主层到底停在哪一步 ══════════════════════
+Sec '5. COREHOST_TRACE（关键：能看出是不是宿主/文件层的崩溃）'
+$trace = Join-Path $env:TEMP ('kgrdzz-corehost-' + $PID + '.txt')
+if (Test-Path -LiteralPath $exe) {
     try {
-        [IO.File]::WriteAllText($rpt, $sb.ToString(), (New-Object Text.UTF8Encoding($true)))
+        if (Test-Path -LiteralPath $trace) { Remove-Item -LiteralPath $trace -Force -ErrorAction SilentlyContinue }
+        $env:COREHOST_TRACE = '1'
+        $env:COREHOST_TRACE_VERBOSITY = '4'
+        $env:COREHOST_TRACEFILE = $trace
+        $p2 = Start-Process -FilePath $exe -ArgumentList '--diag' -PassThru -WindowStyle Hidden -ErrorAction Stop
+        if (-not $p2.WaitForExit(20000)) { try { $p2.Kill() } catch { } }
+        $env:COREHOST_TRACE = ''
+        $env:COREHOST_TRACE_VERBOSITY = ''
+        $env:COREHOST_TRACEFILE = ''
     } catch {
-        $rpt = Join-Path $env:TEMP 'KGrdzz-diag-report.txt'
-        [IO.File]::WriteAllText($rpt, $sb.ToString(), (New-Object Text.UTF8Encoding($true)))
+        W ('  运行失败 : ' + $_.Exception.Message)
+    }
+    Start-Sleep -Milliseconds 300
+    if (Test-Path -LiteralPath $trace) {
+        $tl = @(Get-Content -LiteralPath $trace -ErrorAction SilentlyContinue)
+        W ('  trace 行数 : ' + $tl.Count + '   (' + $trace + ')')
+        if ($tl.Count -eq 0) {
+            W '  trace 是空的 => 进程连 hostfxr 都没进到就被干掉了（杀软拦截 / 进程被阻止）。'
+        } else {
+            W '  末尾 40 行：'
+            $from = [Math]::Max(0, $tl.Count - 40)
+            for ($i = $from; $i -lt $tl.Count; $i++) { $t = '' + $tl[$i]; if ($t.Length -gt 300) { $t = $t.Substring(0,300) + '…' }; W ('    ' + $t) }
+        }
+    } else {
+        W '  没有生成 trace 文件 => 进程在 hostfxr 之前就死了（exe 本身被执行策略/杀软拦住）。'
+    }
+} else { W '  跳过（exe 不存在）' }
+
+# ══ 6. 程序自己的日志 ════════════════════════════════════════════
+Sec '6.5 启动探针 %TEMP%\KGrdzz-boot.log（Main 之前崩溃的唯一线索）'
+$probe = Join-Path $env:TEMP 'KGrdzz-boot.log'
+if (Test-Path -LiteralPath $probe) {
+    $pi = Get-Item -LiteralPath $probe
+    W ('  存在 : ' + $pi.Length + ' 字节，最后写入 ' + $pi.LastWriteTime)
+    $pl = @(Get-Content -LiteralPath $probe -Tail 40 -Encoding UTF8 -ErrorAction SilentlyContinue)
+    if ($pl.Count -gt 0) {
+        W '  末尾 40 行：'
+        foreach ($l in $pl) { $t = '' + $l; if ($t.Length -gt 400) { $t = $t.Substring(0,400) + '…' }; W ('    ' + $t) }
+    }
+    $all = ($pl -join "`n")
+    if ($all -match 'Main 已进入') {
+        W '  判读 : Main 已经进去了 —— 崩溃点在 Main 之后（WebView2 / 页面 / 内存读写）。'
+    } elseif ($all -match '模块初始化器已执行') {
+        W '  判读 : 探针到了、Main 没到 => 崩在 Host 的类型初始化（静态构造器）或 Main 的参数处理。'
+    } else {
+        W '  判读 : 文件在但内容不全，按「末尾 40 行」自己看。'
+    }
+    if ($all -match '未捕获的托管异常') {
+        W '  判读 : 抓到了托管异常原文，见上方「!!! 未捕获的托管异常」那一段，直接照着改。'
     }
 } else {
-    # ── 2. 主程序在：让它自己出完整报告 ─────────────────────────────
-    Line '正在调用 KGrdzz.exe --diag（不开窗口，约 3 秒）…'
+    W '  不存在 => KGrdzz 的托管代码一次都没开始执行。'
+    W '           要么 exe 根本没被启动（双击被拦截 / 路径不存在），要么 CLR 加载阶段就死了。'
+    W '           此时只有第 5 段的 COREHOST_TRACE 能说话：trace 也是空的就说明 exe 被外部拦住。'
+}
+Sec '6. 程序日志 logs\KGrdzz.log'
+$log = Join-Path $root 'logs\KGrdzz.log'
+if (Test-Path -LiteralPath $log) {
+    $li = Get-Item -LiteralPath $log
+    W ('  存在 : ' + $li.Length + ' 字节，最后写入 ' + $li.LastWriteTime)
+    $lines = @(Get-Content -LiteralPath $log -Tail 40 -Encoding UTF8 -ErrorAction SilentlyContinue)
+    if ($lines.Count -gt 0) { W '  末尾 40 行：'; foreach ($l in $lines) { $t = '' + $l; if ($t.Length -gt 400) { $t = $t.Substring(0,400) + '…' }; W ('    ' + $t) } }
+} else {
+    W '  不存在 => 程序在 Main 之前/Diag.Init 之前就退出了。这条最重要。'
+}
+$tlogDir = Join-Path $env:TEMP 'KGrdzz-logs'
+if (Test-Path -LiteralPath $tlogDir) {
+    W ('  临时回退目录存在 : ' + $tlogDir)
+    Get-ChildItem -LiteralPath $tlogDir -File -ErrorAction SilentlyContinue | ForEach-Object {
+        W ('    ' + $_.Name + '  ' + $_.Length + ' 字节  ' + $_.LastWriteTime)
+    }
+}
+
+# ══ 7. WER 崩溃报表（能拿到崩溃时加载了哪些模块）════════════════
+Sec '7. WER 崩溃报表'
+$werDirs = @(
+    'C:\ProgramData\Microsoft\Windows\WER\ReportArchive',
+    'C:\ProgramData\Microsoft\Windows\WER\ReportQueue',
+    (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\WER\ReportArchive'),
+    (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\WER\ReportQueue')
+)
+$werHit = $null
+foreach ($wd in $werDirs) {
+    if (-not (Test-Path -LiteralPath $wd)) { continue }
     try {
-        $p = Start-Process -FilePath $exe -ArgumentList '--diag' -Wait -PassThru -WindowStyle Hidden
-        if ($p.ExitCode -ne 0) { Line ('[提示] --diag 返回 ' + $p.ExitCode + '，报告可能不完整。') 'Yellow' }
-    } catch {
-        Line ('[提示] 调用失败：' + $_.Exception.Message) 'Yellow'
-    }
-    if (-not (Test-Path -LiteralPath $rpt)) {
-        # --diag 自己都跑不起来，退回基础报告
-        Line '[提示] 程序没能生成报告，改为收集基础信息。' 'Yellow'
-        $rpt = Join-Path $env:TEMP 'KGrdzz-diag-report.txt'
-        $sb = New-Object System.Text.StringBuilder
-        [void]$sb.AppendLine('KGrdzz 诊断报告（--diag 未产出）')
-        [void]$sb.AppendLine('生成时间 : ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
-        [void]$sb.AppendLine('目录     : ' + $root)
-        [void]$sb.AppendLine('说明     : KGrdzz.exe 存在但 --diag 没有写出报告，通常是程序一启动就崩了。')
-        [void]$sb.AppendLine('           请看下面的事件日志与杀软记录。')
-        [void]$sb.AppendLine('')
-        [IO.File]::WriteAllText($rpt, $sb.ToString(), (New-Object Text.UTF8Encoding($true)))
-    }
-    Line ''
-    Line '主报告已生成，继续收集杀软与崩溃记录…'
+        $c = Get-ChildItem -LiteralPath $wd -Directory -Filter 'AppCrash_KGrdzz*' -ErrorAction SilentlyContinue |
+             Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($c) { if (-not $werHit -or $c.LastWriteTime -gt $werHit.LastWriteTime) { $werHit = $c } }
+    } catch { }
 }
-
-# ── 3. 追加：杀软隔离记录 ───────────────────────────────────────────
-function Append([string]$text) {
-    try { Add-Content -LiteralPath $rpt -Value $text -Encoding UTF8 -ErrorAction Stop } catch { }
-}
-
-Append ''
-Append '补充 · 杀毒软件检测记录（最近 5 条）'
-try {
-    $det = Get-MpThreatDetection -ErrorAction Stop |
-           Sort-Object InitialDetectionTime -Descending |
-           Select-Object -First 5
-    if ($det) {
-        foreach ($d in $det) {
-            Append ('  ' + $d.InitialDetectionTime + '  ' + ($d.Resources -join '; '))
+if ($werHit) {
+    W ('  最新 : ' + $werHit.FullName)
+    $wer = Join-Path $werHit.FullName 'Report.wer'
+    if (Test-Path -LiteralPath $wer) {
+        $raw = @(Get-Content -LiteralPath $wer -Encoding Unicode -ErrorAction SilentlyContinue)
+        W '  签名：'
+        foreach ($l in $raw) {
+            if ($l -match '^Sig\[(\d+)\]\.(Name|Value)=(.*)$') { W ('    SQ' + $matches[1] + ' ' + $matches[2] + ' = ' + $matches[3]) }
         }
-        Append '  → 上面有 KGrdzz 相关记录，说明被杀软处理过。把整个文件夹加进排除项后重新解压。'
-    } else {
-        Append '  (没有记录)'
-    }
-} catch {
-    Append ('  读不到（Defender 可能被其它杀软接管）：' + $_.Exception.Message)
-}
+        W '  加载的非系统模块（重点看有没有杀软/注入的 dll，以及 coreclr 在不在）：'
+        $shown = 0
+        foreach ($l in $raw) {
+            if ($l -match '^LoadedModule\[\d+\]=(.+)$') {
+                $m = $matches[1]
+                $isCore = $m -match '(coreclr|hostfxr|hostpolicy|clrjit|System\.Private\.CoreLib|KGrdzz)'
+                $isSys  = $m -match '^[A-Za-z]:\\Windows\\'
+                if ($isCore -or (-not $isSys)) {
+                    W ('    ' + $m)
+                    $shown++
+                    if ($shown -ge 60) { W '    …（截断）'; break }
+                }
+            }
+        }
+        if ($shown -eq 0) { W '    (报表里没有 LoadedModule 段)' }
+    } else { W '  没有 Report.wer' }
+} else { W '  没找到 AppCrash_KGrdzz 的报表目录（可能被清理）' }
 
-# ── 4. 追加：系统事件日志里的崩溃记录 ───────────────────────────────
-Append ''
-Append '补充 · 系统事件日志里的 KGrdzz 崩溃记录（近 7 天）'
+# ══ 8. 系统事件日志 ══════════════════════════════════════════════
+Sec '8. 系统事件日志（KGrdzz 相关，近 7 天）'
 try {
-    $ev = Get-WinEvent -FilterHashtable @{
-              LogName = 'Application'
-              StartTime = (Get-Date).AddDays(-7)
-          } -ErrorAction Stop |
-          Where-Object {
-              $_.ProviderName -match 'Application Error|\.NET Runtime|Windows Error Reporting' -and
-              ('' + $_.Message) -match 'KGrdzz'
-          } |
-          Select-Object -First 10
+    $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddDays(-7) } -ErrorAction Stop |
+          Where-Object { ('' + $_.Message) -match 'KGrdzz' -or ('' + $_.ProviderName) -match '^\.NET Runtime$' } |
+          Select-Object -First 12
     if ($ev) {
         foreach ($e in $ev) {
-            $msg = ('' + $e.Message)
-            if ($msg.Length -gt 400) { $msg = $msg.Substring(0, 400) }
-            $msg = $msg -replace "`r`n", ' | '
-            Append ('  [' + $e.TimeCreated + '] ' + $e.ProviderName + ' :: ' + $msg)
+            $msg = ('' + $e.Message) -replace "`r`n", ' | '
+            if ($msg.Length -gt 500) { $msg = $msg.Substring(0, 500) }
+            W ('  [' + $e.TimeCreated + '] ' + $e.ProviderName + ' :: ' + $msg)
         }
-        Append '  → 有 .NET Runtime 记录说明程序启动时抛了异常，把这段一起发过来。'
-    } else {
-        Append '  (近 7 天没有相关记录)'
-    }
+    } else { W '  近 7 天没有记录' }
 } catch {
-    Append ('  Get-WinEvent 读不到：' + $_.Exception.Message)
+    W ('  Get-WinEvent 读不到 : ' + $_.Exception.Message)
     try {
-        $raw = & wevtutil qe Application "/q:*[System[Provider[@Name='Application Error' or @Name='.NET Runtime']]]" /c:20 /rd:true /f:text 2>$null
+        $raw = & wevtutil qe Application "/q:*[System[Provider[@Name='Application Error' or @Name='.NET Runtime' or @Name='Windows Error Reporting']]]" /c:30 /rd:true /f:text 2>$null
         $hit = @($raw | Select-String -Pattern 'KGrdzz' -SimpleMatch)
-        if ($hit.Count -gt 0) {
-            foreach ($h in $hit) { Append ('  ' + ('' + $h.Line).Trim()) }
-        } else {
-            Append '  (wevtutil 也没找到 KGrdzz 相关记录)'
+        if ($hit.Count -gt 0) { foreach ($h in $hit) { W ('  ' + ('' + $h.Line).Trim()) } }
+        else { W '  wevtutil 也没找到' }
+    } catch { W '  wevtutil 不可用' }
+}
+
+# ══ 9. 策略拦截（AppLocker / CodeIntegrity / SmartScreen）════════
+Sec '9. 应用控制策略拦截（这类拦截不弹窗、不报毒，进程直接死）'
+$policyLogs = @(
+    @{ Log = 'Microsoft-Windows-AppLocker/EXE and DLL'; Id = @(8004, 8003); Name = 'AppLocker' },
+    @{ Log = 'Microsoft-Windows-AppLocker/MSI and Script'; Id = @(8004, 8003); Name = 'AppLocker(脚本)' },
+    @{ Log = 'Microsoft-Windows-CodeIntegrity/Operational'; Id = @(3033, 3077, 3076, 3004); Name = 'CodeIntegrity/WDAC' },
+    @{ Log = 'Microsoft-Windows-SmartScreen/Debug'; Id = @(); Name = 'SmartScreen' }
+)
+$anyPolicy = $false
+foreach ($pl in $policyLogs) {
+    try {
+        $q = @{ LogName = $pl.Log; StartTime = (Get-Date).AddDays(-7); MaxEvents = 20 }
+        $events = @(Get-WinEvent -FilterHashtable $q -ErrorAction Stop)
+        $events = @($events | Where-Object { $pl.Id.Count -eq 0 -or ($pl.Id -contains $_.Id) })
+        $events = @($events | Where-Object { ('' + $_.Message) -match 'KGrdzz' })
+        if ($events.Count -gt 0) {
+            $anyPolicy = $true
+            W ('  [' + $pl.Name + '] 命中 ' + $events.Count + ' 条：')
+            foreach ($e in $events | Select-Object -First 5) {
+                $m = ('' + $e.Message) -replace "`r`n", ' | '
+                if ($m.Length -gt 300) { $m = $m.Substring(0, 300) }
+                W ('    [' + $e.TimeCreated + '] id=' + $e.Id + ' ' + $m)
+            }
         }
-    } catch {
-        Append '  (wevtutil 也不可用)'
+    } catch { }
+}
+if (-not $anyPolicy) { W '  没有 AppLocker / WDAC / SmartScreen 拦截记录' }
+try {
+    $srp = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Safer\CodeIdentifiers' -ErrorAction Stop
+    W ('  SRP 策略 : DefaultLevel=' + $srp.DefaultLevel + '  TransparentEnabled=' + $srp.TransparentEnabled)
+} catch { }
+try {
+    $ci = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction Stop
+    W ('  WDAC     : ' + (($ci.PSObject.Properties | Where-Object { $_.Name -notmatch '^PS' } | ForEach-Object { $_.Name + '=' + $_.Value }) -join '  '))
+} catch { }
+
+# ══ 9.5 进程缓解策略（ACG / CIG / CFG 会把未签名的托管程序打死）══
+Sec '9.5 漏洞利用保护 / 进程缓解策略'
+$mit = $false
+try {
+    $sys = Get-ProcessMitigation -System -ErrorAction Stop
+    $mit = $true
+    $flat = @()
+    foreach ($p in $sys.PSObject.Properties) {
+        if ($p.Value -is [PSCustomObject]) {
+            foreach ($q in $p.Value.PSObject.Properties) {
+                if ($q.Value -ne 'NOTSET' -and $q.Value -ne 'OFF' -and $q.Value -ne $false) {
+                    $flat += ($p.Name + '.' + $q.Name + '=' + $q.Value)
+                }
+            }
+        }
+    }
+    if ($flat.Count -gt 0) {
+        W '  系统级已启用的缓解项：'
+        foreach ($f in $flat) { W ('    ' + $f) }
+    } else { W '  系统级缓解项：全部未设置' }
+} catch {
+    W ('  Get-ProcessMitigation -System 不可用：' + $_.Exception.Message)
+}
+try {
+    $pm = Get-ProcessMitigation -Name 'KGrdzz.exe' -ErrorAction Stop
+    W ('  KGrdzz.exe 专属策略：' + ($pm.PSObject.Properties.Name -join ', '))
+} catch { W '  KGrdzz.exe 没有专属缓解策略' }
+$acg = $false
+foreach ($n in @('EXPLOIT_GUARD','ExploitGuard','IFEO')) { }
+try {
+    $eg = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules' -ErrorAction Stop
+    $on = @($eg.PSObject.Properties | Where-Object { $_.Name -notmatch '^PS' -and $_.Value -eq 1 })
+    W ('  Defender ASR 已启用规则数：' + $on.Count)
+    foreach ($r in $on) { W ('    ' + $r.Name) }
+} catch { }
+try {
+    $g = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\KGrdzz.exe'
+    if (Test-Path $g) {
+        $v = Get-ItemProperty $g
+        W ('  IFEO 劫持项存在！ ' + (($v.PSObject.Properties | Where-Object { $_.Name -notmatch '^PS' } | ForEach-Object { $_.Name + '=' + $_.Value }) -join '  '))
+    } else { W '  IFEO：没有针对 KGrdzz.exe 的劫持项' }
+} catch { }
+
+# ══ 10. 安全软件 ═════════════════════════════════════════════════
+Sec '10. 安全软件'
+try {
+    $av = @(Get-CimInstance -Namespace 'root\SecurityCenter2' -ClassName AntiVirusProduct -ErrorAction Stop)
+    if ($av.Count -gt 0) {
+        foreach ($a in $av) {
+            $state = $a.productState
+            W ('  ' + $a.displayName + '   state=' + $state + '   path=' + $a.pathToSignedProductExe)
+        }
+    } else { W '  SecurityCenter2 里没有注册杀软（可能是精简系统）' }
+} catch { W ('  读不到 SecurityCenter2 : ' + $_.Exception.Message) }
+$names = '360|huorong|hips|qqpcmgr|kingsoft|kxe|avast|avp|kav|kaspersky|mcafee|symantec|norton|eset|ekrn|bitdefender|vsserv|trend|tmccsf|comodo|cis|sophos|drweb|rising|baidusd|txhy|qqsafe'
+$proc = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $names })
+if ($proc.Count -gt 0) {
+    W ('  在跑的安全软件进程 : ' + (($proc | ForEach-Object { $_.Name } | Sort-Object -Unique) -join ', '))
+} else { W '  没有发现常见第三方安全软件进程' }
+try {
+    $mp = Get-MpComputerStatus -ErrorAction Stop
+    W ('  Defender : AntivirusEnabled=' + $mp.AntivirusEnabled + '  RealTimeProtection=' + $mp.RealTimeProtectionEnabled + '  Tamper=' + $mp.IsTamperProtected)
+} catch { W '  Microsoft Defender 模块不可用（多半已被第三方杀软接管/系统精简）' }
+foreach ($hr in @('C:\Program Files\Huorong\Sysdiag', 'C:\ProgramData\Huorong\Sysdiag')) {
+    if (Test-Path -LiteralPath $hr) {
+        W ('  火绒目录 : ' + $hr)
+        try {
+            $recent = @(Get-ChildItem -LiteralPath $hr -Recurse -File -ErrorAction SilentlyContinue |
+                        Where-Object { $_.LastWriteTime -gt (Get-Date).AddDays(-3) } |
+                        Sort-Object LastWriteTime -Descending | Select-Object -First 12)
+            if ($recent.Count -gt 0) {
+                W '    近 3 天有改动的文件（隔离区/日志都在里面）：'
+                foreach ($rf in $recent) { W ('      ' + $rf.LastWriteTime + '  ' + $rf.Length + '  ' + $rf.FullName.Substring($hr.Length)) }
+            }
+        } catch { }
     }
 }
 
+# ══ 11. 签名与下载标记 ═══════════════════════════════════════════
+Sec '11. 数字签名与下载标记'
+if (Test-Path -LiteralPath $exe) {
+    try {
+        $sig = Get-AuthenticodeSignature -LiteralPath $exe -ErrorAction Stop
+        $sm = '' + $sig.StatusMessage; if ($sm.Length -gt 160) { $sm = $sm.Substring(0,160) + '…' }; W ('  Authenticode : ' + $sig.Status + '   ' + $sm)
+        if ($sig.SignerCertificate) { W ('  签名者       : ' + $sig.SignerCertificate.Subject) }
+    } catch { W ('  签名读取失败 : ' + $_.Exception.Message) }
+    try {
+        $z = Get-Item -LiteralPath $exe -Stream Zone.Identifier -ErrorAction Stop
+        $zid = Get-Content -LiteralPath $exe -Stream Zone.Identifier -ErrorAction Stop
+        W ('  MOTW         : 存在  ' + (($zid -join ' ') -replace "`r`n", ' '))
+    } catch { W '  MOTW         : 无' }
+}
 
+# ══ 12. 结论 ════════════════════════════════════════════════════
+Sec '12. 判断'
+if (-not (Test-Path -LiteralPath $log)) {
+    W '  logs\KGrdzz.log 不存在 => 程序没有被任何一行托管代码执行过。'
+    W '  这不是界面/WebView2/权限问题，而是进程在 .NET 宿主启动阶段就被终止。'
+} else {
+    W '  logs\KGrdzz.log 存在 => 托管代码跑到了，看末尾 40 行的最后一条记录。'
+}
+if ($trace -and (Test-Path -LiteralPath $trace) -and ((Get-Item -LiteralPath $trace).Length -gt 0)) {
+    W '  COREHOST_TRACE 有内容 => 崩溃点在 hostfxr 之后（CLR 加载 / 主程序集 / 类型初始化）。'
+} elseif (Test-Path -LiteralPath $exe) {
+    W '  COREHOST_TRACE 没有内容 => 崩溃点在 hostfxr 之前，最可能是执行策略或安全软件直接拦了 exe。'
+}
+W ''
+W '  把本文件整个发给作者即可，不需要额外描述现象。'
 
-# ── 5. 打开报告 ─────────────────────────────────────────────────────
-Line ''
-if (Test-Path -LiteralPath $rpt) {
-    $len = (Get-Item -LiteralPath $rpt).Length
-    Line ('报告已生成：' + $rpt + '  (' + $len + ' 字节)') 'Green'
-    Line '请把这个 diag-report.txt 整个文件发给作者。'
-    Line ''
+# ══ 落盘 ════════════════════════════════════════════════════════
+$rptDir = Join-Path $root 'logs'
+if (-not (Test-Path -LiteralPath $rptDir)) { try { New-Item -ItemType Directory -Path $rptDir -Force | Out-Null } catch { } }
+$rpt = Join-Path $rptDir 'diag-report.txt'
+$written = $false
+try {
+    [IO.File]::WriteAllText($rpt, $S.ToString(), (New-Object Text.UTF8Encoding($true)))
+    $written = $true
+} catch {
+    try {
+        $rpt = Join-Path $env:TEMP 'KGrdzz-diag-report.txt'
+        [IO.File]::WriteAllText($rpt, $S.ToString(), (New-Object Text.UTF8Encoding($true)))
+        $written = $true
+    } catch { }
+}
+
+Say ''
+if ($written) {
+    Say ('报告已生成：' + $rpt) 'Green'
+    Say ('大小：' + (Get-Item -LiteralPath $rpt).Length + ' 字节')
+    Say '把这个 diag-report.txt 整个发给作者。'
     try { Start-Process -FilePath 'notepad.exe' -ArgumentList ('"' + $rpt + '"') } catch { }
 } else {
-    Line '[失败] 没能生成报告，请手动截图本窗口发给作者。' 'Red'
+    Say '[失败] 写不出报告文件，请直接截图本窗口。' 'Red'
 }

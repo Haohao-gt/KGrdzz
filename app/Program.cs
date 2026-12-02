@@ -20,7 +20,11 @@ namespace KGrdzz
         // 页面直接从磁盘加载（SetVirtualHostNameToFolderMapping），不再起本地 HTTP 服务，
         // 也不再拉起 Python。宿主自己就是后端。
         const string VHost = "wilds.local";
-        internal static readonly string RootDir = FindRoot();
+        // 惰性求值。原来写成 static readonly 字段，是在静态构造器里跑的；
+        // 一旦那里抛异常就变成 TypeInitializationException，进程以 0xC0000602 结束、
+        // 而且 logs 里一个字都没有（有用户就是这么崩的）。改成属性后异常落到 Boot() 的 try 里。
+        static string s_rootDir;
+        internal static string RootDir { get { return s_rootDir ?? (s_rootDir = FindRoot()); } }
         // 窗口固定为 800×600 实际像素，不随系统 DPI 放大。
         // WebView 保留系统 DPI，设置页仅调整内部组件和文字倍率。
         const int BaseW = 800;
@@ -46,7 +50,8 @@ namespace KGrdzz
 
         // 界面底色（= style.css 的 --bg）。窗体、WebView2 底板、页面三者同色，
         // 启动/关闭过程里就不会出现蓝→白→深色的跳色。
-        static readonly Color Canvas = Color.FromArgb(0x0E, 0x11, 0x14);
+        // 同理：静态构造器里只留最不可能失败的赋值，取色改成按需求值。
+        static Color Canvas { get { return Color.FromArgb(0x0E, 0x11, 0x14); } }
         bool closing;
 
         // ── 启动层 ────────────────────────────────────────────────────
@@ -830,6 +835,9 @@ namespace KGrdzz
         [STAThread]
         public static void Main(string[] args)
         {
+            // 走到这一步说明 Host 的类型初始化已经过了（没崩在 cctor），补一笔痕迹。
+            BootProbe.ReachedMain(args);
+
             // Headless self-test path: no window, no bridge, writes work/04_logs/selftest.log.
             if (args != null && args.Length > 0
                 && string.Equals(args[0], "--selftest", StringComparison.OrdinalIgnoreCase))
@@ -843,10 +851,27 @@ namespace KGrdzz
             if (args != null && args.Length > 0
                 && string.Equals(args[0], "--diag", StringComparison.OrdinalIgnoreCase))
             {
-                // 先把日志通道打开：报告第 6 段才有东西可看，也顺带验证一次目录可写。
-                Diag.Init();
-                Diag.Banner(args);
-                Environment.ExitCode = Diag.RunReport();
+                try
+                {
+                    // 先把日志通道打开：报告第 6 段才有东西可看，也顺带验证一次目录可写。
+                    Diag.Init();
+                    Diag.Banner(args);
+                    Environment.ExitCode = Diag.RunReport();
+                }
+                catch (Exception ex)
+                {
+                    // 报告生成失败也要留痕，否则又是"双击没反应"。
+                    try { Diag.Error("诊断模式异常：" + Diag.Describe(ex)); } catch { }
+                    try
+                    {
+                        File.WriteAllText(
+                            Path.Combine(Path.GetTempPath(), "KGrdzz-diag-crash.txt"),
+                            DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\r\n" + ex,
+                            new UTF8Encoding(false));
+                    }
+                    catch { }
+                    Environment.ExitCode = 2;
+                }
                 return;
             }
 

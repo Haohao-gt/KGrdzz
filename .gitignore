@@ -7,11 +7,15 @@ app/obj/
 
 # 运行期 / 临时文件
 work/
+logs/
 __pycache__/
 *.pyc
 *.log
 *.etl
 *.pcap
+
+# 用户反馈回来的诊断报告
+KGrdzz-diag-report*.txt
 
 # 游戏素材（不随仓库分发；data/ 里的配置表才随仓库走）
 icons/
